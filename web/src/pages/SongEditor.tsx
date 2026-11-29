@@ -174,6 +174,8 @@ function Editor({ row }: { row: SongRow }) {
     });
   };
 
+  const sheetHead = useRef<SVGSVGElement | null>(null);   // a fő kotta ütemje, amelyiken most a lejátszófej áll
+
   // képkockánként: a folyamatsáv közvetlenül, az ütem és a mutatott szekció állapotként (ütemenként egyszer)
   useEffect(() => {
     if (!engine) return;
@@ -191,6 +193,15 @@ function Editor({ row }: { row: SongRow }) {
         return old === b ? old : b;
       });
       loopHead(engine.loop && engine.playing ? (t - engine.loop[0]) / (engine.loop[1] - engine.loop[0]) : null);
+      // a fő kottán is fut a lejátszófej: az éppen szóló ütem kottáján, balról jobbra
+      const b = model.barAt(t);
+      const svg = engine.playing && b >= 1 ? document.querySelector<SVGSVGElement>(`.se-sheet [data-gi="${b - 1}"] .se-notes svg`) : null;
+      if (sheetHead.current && sheetHead.current !== svg) setPlayhead(sheetHead.current, -1, 0);
+      sheetHead.current = svg;
+      if (svg) {
+        const a0 = model.barStart(b), a1 = b < model.S.downbeats.length ? model.barStart(b + 1) : engine.duration;
+        setPlayhead(svg, 0, Math.min(1, Math.max(0, (t - a0) / Math.max(0.01, a1 - a0))));
+      }
     };
     frame();
     return () => cancelAnimationFrame(raf);
@@ -392,8 +403,10 @@ function Editor({ row }: { row: SongRow }) {
   };
   const copy = () => {
     if (!sorted.length) return;
-    clip.current = sorted.map((gi) => model.refAt(gi));
-    setMsg({ text: pick(`másolva: ${sorted.length} ütem`, `copied: ${sorted.length} bars`) });
+    const refs = sorted.map((gi) => model.refAt(gi));
+    // egyetlen ütem egy több ütemes mintából: a teljes mintát másolja (így beillesztve is minden ütemét elfoglalja)
+    clip.current = refs.length === 1 ? model.wholeOf(refs[0]) : refs;
+    setMsg({ text: pick(`másolva: ${clip.current.length} ütem`, `copied: ${clip.current.length} bars`) });
   };
   const paste = () => {
     if (!clip.current) return setMsg({ text: pick('A vágólap üres (Ctrl+C)', 'The clipboard is empty (Ctrl+C)'), err: true });
@@ -480,6 +493,51 @@ function Editor({ row }: { row: SongRow }) {
   const barUnder = (x: number, y: number) => {
     const el = (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-gi]');
     return el ? +el.dataset.gi! : null;
+  };
+
+  /* ---------- átméretezhető oldalpanelek (a bal elemlista és a jobb keverő), mint a Figmában ----------
+     a széleik közti résen húzva; dupla katt = alapméret. A szélesség eszközönként megmarad. */
+  const readW = (k: string, d: number) => {
+    try {
+      const v = +(localStorage.getItem(k) || 0);
+      return v > 0 ? v : d;
+    } catch {
+      return d;
+    }
+  };
+  const [leftW, setLeftW] = useState(() => readW('beathub.editorLeft', 280));
+  const [rightW, setRightW] = useState(() => readW('beathub.editorRight', 230));
+  const sideDrag = (side: 'left' | 'right') => (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const x0 = e.clientX, w0 = side === 'left' ? leftW : rightW;
+    const [min, max] = side === 'left' ? [190, 520] : [180, 420];
+    let w = w0;
+    const move = (ev: PointerEvent) => {
+      w = Math.round(Math.min(max, Math.max(min, w0 + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX))));
+      (side === 'left' ? setLeftW : setRightW)(w);
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.classList.remove('se-resizing');
+      try {
+        localStorage.setItem(side === 'left' ? 'beathub.editorLeft' : 'beathub.editorRight', String(w));
+      } catch {
+        /* privát ablak */
+      }
+    };
+    document.body.classList.add('se-resizing');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  const resetSide = (side: 'left' | 'right') => {
+    (side === 'left' ? setLeftW : setRightW)(side === 'left' ? 280 : 230);
+    try {
+      localStorage.removeItem(side === 'left' ? 'beathub.editorLeft' : 'beathub.editorRight');
+    } catch {
+      /* privát ablak */
+    }
   };
 
   /* ---------- nagyítható vászon ----------
@@ -583,7 +641,7 @@ function Editor({ row }: { row: SongRow }) {
   const nowBar = playing ? bar - 1 : -1;
 
   return (
-    <div className="se">
+    <div className="se" style={{ '--se-left': `${leftW}px`, '--se-right': `${rightW}px` } as React.CSSProperties}>
       <header className="se-top">
         <Link className="se-back" to={back} aria-label={pick('Vissza a dalokhoz', 'Back to songs')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -646,6 +704,8 @@ function Editor({ row }: { row: SongRow }) {
       </header>
 
       <div className="se-body">
+        <div className="se-split left" onPointerDown={sideDrag('left')} onDoubleClick={() => resetSide('left')} role="separator" aria-orientation="vertical" aria-label={pick('A bal panel szélessége', 'Left panel width')} title={pick('Húzd: szélesebb / keskenyebb · dupla katt: alapméret', 'Drag to resize · double-click: default')} />
+        <div className="se-split right" onPointerDown={sideDrag('right')} onDoubleClick={() => resetSide('right')} role="separator" aria-orientation="vertical" aria-label={pick('A keverő szélessége', 'Mixer width')} title={pick('Húzd: szélesebb / keskenyebb · dupla katt: alapméret', 'Drag to resize · double-click: default')} />
         <Palette
           model={model}
           tab={palTab}

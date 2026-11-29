@@ -500,8 +500,18 @@ export class EditorModel {
   /** a kijelölt ütemekbe egy minta (több ütemes minta sorban ismétlődve); k = null: ürítés */
   placeOn(indices: number[], k: string | null) {
     const all = this.flatBars(), L = k ? this.plen(k) : 1;
-    [...indices].sort((a, b) => a - b).forEach((gi, n) => (all[gi] = k ? refOf(k, (n % L) + 1) : null));
+    let at = [...indices].sort((a, b) => a - b);
+    // egy több ütemes minta mindig az összes ütemét elfoglalja: ha kevesebb ütemre kerül, az elsőtől sorban továbbfolyik (a dal végéig)
+    if (k && at.length < L) at = Array.from({ length: Math.min(L, all.length - at[0]) }, (_, i) => at[0] + i);
+    at.forEach((gi, n) => (all[gi] = k ? refOf(k, (n % L) + 1) : null));
     this.reslice(all);
+  }
+  /** egy ütem hivatkozása helyett a teljes minta (több ütemes mintánál mind az L ütem) */
+  wholeOf(ref: BarRef): BarRef[] {
+    const k = keyOf(ref);
+    if (!k || !this.okRef(ref)) return [ref];
+    const L = this.plen(k);
+    return Array.from({ length: L }, (_, i) => refOf(k, i + 1));
   }
   /** beillesztés: a vágólap ütemei sorban, ismétlődve a kijelölésen */
   pasteRefs(indices: number[], clip: BarRef[]) {

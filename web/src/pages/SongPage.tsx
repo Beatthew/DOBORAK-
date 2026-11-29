@@ -356,6 +356,8 @@ function ElementList({ song, type, open, i18n, ...player }: Player & { song: Son
       </p>
       {items.map((it) => {
         const isOpen = it.key === open;
+        // a variációk csak akkor látszanak, ha az alapjuk (vagy valamelyik testvér-variáció) nyitva van
+        if (it.variant && open?.replace(/v\d+$/, '') !== it.key.replace(/v\d+$/, '')) return null;
         return (
           <section key={it.key} className={`sp-item${it.variant ? ' var' : ''}${isOpen ? ' open' : ''}`}>
             <button type="button" className="sp-item-head" aria-expanded={isOpen} onClick={() => player.go(isOpen ? (type === 'fill' ? 'fills' : 'grooves') : it.key)}>
@@ -363,6 +365,10 @@ function ElementList({ song, type, open, i18n, ...player }: Player & { song: Son
                 {it.variant && <small>{pick('VARIÁCIÓ', 'VARIATION')}</small>}
                 <b>{it.name}</b>
                 <span>{it.sub}</span>
+                {!it.variant && (() => {
+                  const nv = items.filter((x) => x.variant && x.key.startsWith(`${it.key}v`)).length;
+                  return nv > 0 && <small className="sp-var-count">{pick(`+ ${nv} variáció`, `+ ${nv} variation${nv > 1 ? 's' : ''}`)}</small>;
+                })()}
               </span>
               <span className="sp-item-tag">{pick(`${it.bars} ÜTEM`, it.bars > 1 ? `${it.bars} BARS` : '1 BAR')}</span>
               <Chevron />
@@ -374,7 +380,7 @@ function ElementList({ song, type, open, i18n, ...player }: Player & { song: Son
       <p className="sp-foot">
         {type === 'fill'
           ? pick('A fill az előtte lévő ütemmel együtt ismétlődik, hogy a beszállást is gyakorold.', 'A fill loops together with the bar before it, so you practise the way in too.')
-          : pick('A behúzott, szaggatott szélű dobozok variációk: ugyanaz a groove kis eltéréssel, a dal adott helyén.', 'The indented, dashed boxes are variations: the same groove with a small change, at that spot in the song.')}
+          : pick('Egy groove-ot kinyitva alatta jelennek meg a variációi: ugyanaz a groove kis eltéréssel, a dal adott helyén.', 'Open a groove to see its variations below it: the same groove with a small change, at that spot in the song.')}
       </p>
     </main>
   );
