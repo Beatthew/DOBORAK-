@@ -1,3 +1,4 @@
+import { askConfirm, notify } from './AppDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import { formatFt, localToday, PLAN_SIZE, tuition, type Attendance, type Billing, type Payment, type Plan } from '../lib/billing';
@@ -38,7 +39,7 @@ export function TuitionTracker({ studentId }: { studentId: string }) {
     if (!supabase) return;
     setBusy(true);
     const { error } = await supabase.from('attendance').upsert({ student_id: studentId, date }, { onConflict: 'student_id,date', ignoreDuplicates: true });
-    if (error) alert(error.message);
+    if (error) void notify(error.message);
     await load();
     setBusy(false);
   };
@@ -46,14 +47,14 @@ export function TuitionTracker({ studentId }: { studentId: string }) {
     if (!supabase) return;
     setBusy(true);
     const { error } = await supabase.from('attendance').delete().eq('student_id', studentId).eq('date', date);
-    if (error) alert(error.message);
+    if (error) void notify(error.message);
     await load();
     setBusy(false);
   };
   const removePayment = async (p: Payment) => {
-    if (!supabase || !confirm(`${pick('Törlöd ezt a befizetést', 'Delete this payment')}: ${formatFt(p.amount)}?`)) return;
+    if (!supabase || !(await askConfirm(`${pick('Törlöd ezt a befizetést', 'Delete this payment')}: ${formatFt(p.amount)}?`, { ok: pick('Törlés', 'Delete'), danger: true }))) return;
     const { error } = await supabase.from('payments').delete().eq('id', p.id);
-    if (error) alert(error.message);
+    if (error) void notify(error.message);
     void load();
   };
   const panelDone = () => {
@@ -215,7 +216,7 @@ function TuitionSettings({ studentId, billing, onDone }: { studentId: string; bi
     setBusy(true);
     const { error } = await supabase.from('student_billing').upsert({ student_id: studentId, plan, price: Number(price) });
     setBusy(false);
-    if (error) return alert(error.message);
+    if (error) return void notify(error.message);
     onDone();
   };
 
@@ -269,7 +270,7 @@ function PaymentForm({ studentId, billing, unpaid, first, onDone }: PaymentFormP
       .from('payments')
       .insert({ student_id: studentId, date, amount: Number(amount), lessons, used_before: usedBefore });
     setBusy(false);
-    if (error) return alert(error.message);
+    if (error) return void notify(error.message);
     onDone();
   };
 

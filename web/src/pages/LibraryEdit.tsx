@@ -1,3 +1,4 @@
+import { askConfirm, notify } from '../components/AppDialog';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ScorePlayer } from '../components/Score';
@@ -123,9 +124,9 @@ function Editor({ mode, category, existing, seed }: EditorProps) {
 
   const save = async () => {
     if (!supabase) return;
-    if (!title.trim()) return alert(pick('Adj nevet a tételnek.', 'Give the item a name.'));
-    if (mode === 'image' && parsed.error) return alert(parsed.error);
-    if (mode === 'image' && !bars.length && !file) return alert(pick('Tölts fel egy képet, vagy írd be a kottakódot.', 'Upload an image or enter the score code.'));
+    if (!title.trim()) return void notify(pick('Adj nevet a tételnek.', 'Give the item a name.'));
+    if (mode === 'image' && parsed.error) return void notify(parsed.error);
+    if (mode === 'image' && !bars.length && !file) return void notify(pick('Tölts fel egy képet, vagy írd be a kottakódot.', 'Upload an image or enter the score code.'));
     setBusy(true);
     let image_path = existing?.image_path ?? null;
     let file_name = existing?.file_name ?? null;
@@ -136,7 +137,7 @@ function Editor({ mode, category, existing, seed }: EditorProps) {
       const up = await supabase.storage.from('materials').upload(image_path, file, { contentType: file.type || undefined });
       if (up.error) {
         setBusy(false);
-        return alert(`${pick('A feltöltés nem sikerült', 'Upload failed')}: ${up.error.message}`);
+        return void notify(`${pick('A feltöltés nem sikerült', 'Upload failed')}: ${up.error.message}`);
       }
     }
     const row = { category, title: title.trim(), subtitle: subtitle.trim(), note: note.trim(), bpm, bars, image_path, file_name };
@@ -144,7 +145,7 @@ function Editor({ mode, category, existing, seed }: EditorProps) {
       ? await supabase.from('library_items').update(row).eq('id', existing.id)
       : await supabase.from('library_items').insert(row);
     setBusy(false);
-    if (error) return alert(/library_items/.test(error.message) ? text(MISSING_TABLES) : error.message);
+    if (error) return void notify(/library_items/.test(error.message) ? text(MISSING_TABLES) : error.message);
     nav(`/tananyag/${category}`, { replace: true });
   };
 
@@ -178,8 +179,8 @@ function Builder({ bars, onChange }: { bars: ScoreBar[]; onChange: (bars: ScoreB
   const { t, pick, text } = useI18n();
   const setBar = (b: number, bar: ScoreBar) => onChange(bars.map((x, i) => (i === b ? bar : x)));
 
-  const setLength = (n: number) => {
-    if (n < bars.length && !confirm(pick(`${bars.length} ütemből ${n} lesz: a többi ütem kottája törlődik. Mehet?`, `${bars.length} bars become ${n}: the score of the other bars is deleted. Continue?`))) return;
+  const setLength = async (n: number) => {
+    if (n < bars.length && !(await askConfirm(pick(`${bars.length} ütemből ${n} lesz: a többi ütem kottája törlődik. Mehet?`, `${bars.length} bars become ${n}: the score of the other bars is deleted. Continue?`), { ok: pick('Mehet', 'Continue'), danger: true }))) return;
     const last = bars[bars.length - 1];
     onChange(Array.from({ length: n }, (_, i) => bars[i] ?? { ...last }));
   };

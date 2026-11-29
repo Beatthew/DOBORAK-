@@ -1,3 +1,4 @@
+import { askConfirm } from './AppDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
@@ -44,7 +45,7 @@ export function StudentNotes({ studentId }: { studentId: string }) {
     void load();
   };
   const remove = async (n: Note) => {
-    if (!supabase || !confirm(pick('Törlöd ezt a jegyzetet?', 'Delete this note?'))) return;
+    if (!supabase || !(await askConfirm(pick('Törlöd ezt a jegyzetet?', 'Delete this note?'), { ok: pick('Törlés', 'Delete'), danger: true }))) return;
     await supabase.from('student_notes').delete().eq('id', n.id);
     void load();
   };

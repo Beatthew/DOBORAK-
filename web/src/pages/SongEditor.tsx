@@ -1,3 +1,5 @@
+import { onSpace } from '../lib/spaceKey';
+import { askConfirm, askText } from '../components/AppDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { SongMixer } from '../components/SongMixer';
@@ -139,10 +141,14 @@ function Editor({ row }: { row: SongRow }) {
     const e = engRef.current;
     if (!e) return;
     if (e.playing) e.pause();
-    else e.play();
+    else {
+      if (e.loop) e.setLoop(null);   // a fő Play mindig a teljes dalt játssza, az ütem-loopot elengedi
+      e.play();
+    }
     setPlaying(e.playing);
   }, []);
   const seekBar = (n: number) => {
+    if (engine?.loop) engine.setLoop(null);
     engine?.seek(model.barStart(n));
   };
 
@@ -170,11 +176,6 @@ function Editor({ row }: { row: SongRow }) {
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const tag = (ev.target as HTMLElement).tagName;
-      if (ev.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(tag)) {
-        ev.preventDefault();
-        toggle();
-        return;
-      }
       if (!(ev.ctrlKey || ev.metaKey) || tag === 'INPUT') return;
       const k = ev.key.toLowerCase();
       if (k === 'z' && !ev.shiftKey) {
@@ -186,7 +187,11 @@ function Editor({ row }: { row: SongRow }) {
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const offSpace = onSpace(toggle);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      offSpace();
+    };
   }, [toggle, model, scheduleSave, bump]);
 
   /* ---------- TEMPÓ ÚJRA: előbb ment, megmutatja, mi változna, és csak jóváhagyás után építi újra az ütemrácsot ---------- */
@@ -195,10 +200,13 @@ function Editor({ row }: { row: SongRow }) {
     const a = model.S, b = applyRegrid(a);
     const ia = irregularBars(a.downbeats).length, ib = irregularBars(b.downbeats).length;
     if (a.bpm === b.bpm && a.bars === b.bars && !ia) return setMsg({ text: pick('A tempó rendben van, nincs mit javítani.', 'The tempo is fine, nothing to fix.') });
-    if (!confirm(pick(
-      `Tempó újraszámolása:\n\n${a.bpm} → ${b.bpm} BPM\n${a.bars} → ${b.bars} ütem\ngyanús ütem: ${ia} → ${ib}\n\nA szekciók és a beírt kotta idő szerint átkerülnek az új ütemekre. A VISSZA gombbal nem vonható vissza.`,
-      `Recalculate tempo:\n\n${a.bpm} → ${b.bpm} BPM\n${a.bars} → ${b.bars} bars\nsuspicious bars: ${ia} → ${ib}\n\nSections and notation move to the new bars by time. Undo cannot reverse this.`,
-    ))) return;
+    if (!(await askConfirm(pick('Tempó újraszámolása', 'Recalculate tempo'), {
+      message: pick(
+        `${a.bpm} → ${b.bpm} BPM · ${a.bars} → ${b.bars} ütem · gyanús ütem: ${ia} → ${ib}. A szekciók és a beírt kotta idő szerint átkerülnek az új ütemekre. A VISSZA gombbal nem vonható vissza.`,
+        `${a.bpm} → ${b.bpm} BPM · ${a.bars} → ${b.bars} bars · suspicious bars: ${ia} → ${ib}. Sections and notation move to the new bars by time. Undo cannot reverse this.`,
+      ),
+      ok: pick('Újraszámolás', 'Recalculate'),
+    }))) return;
     const { error } = await supabase.from('songs').update({ structure: b }).eq('id', row.id);
     if (error) return setMsg({ text: error.message, err: true });
     patchSong({ id: row.id, structure: b });
@@ -225,7 +233,7 @@ function Editor({ row }: { row: SongRow }) {
     if (!supabase) return;
     let next: string | null = v || null;
     if (v === '+') {
-      next = prompt(pick('Az új mappa neve:', 'New folder name:'))?.trim().slice(0, 60) || null;
+      next = (await askText(pick('Új mappa', 'New folder'), '', { label: pick('A mappa neve', 'Folder name'), ok: pick('Létrehozás', 'Create') }))?.slice(0, 60) || null;
       if (!next) return;
     }
     const { error } = await supabase.from('songs').update({ folder: next }).eq('id', row.id);
@@ -234,7 +242,11 @@ function Editor({ row }: { row: SongRow }) {
     patchSong({ id: row.id, folder: next });
   };
   const removeSong = async () => {
-    if (!supabase || !confirm(pick(`Törlöd: ${title}? A sávjai is törlődnek, és az órákhoz csatolt hivatkozások nem nyílnak meg többé. Nem vonható vissza.`, `Delete ${title}? Its tracks are deleted too, and lessons linking to it will no longer open it. This cannot be undone.`))) return;
+    if (!supabase || !(await askConfirm(pick(`Törlöd: ${title}?`, `Delete ${title}?`), {
+      message: pick('A sávjai is törlődnek, és az órákhoz csatolt hivatkozások nem nyílnak meg többé. Nem vonható vissza.', 'Its tracks are deleted too, and lessons linking to it will no longer open it. This cannot be undone.'),
+      ok: pick('Törlés', 'Delete'),
+      danger: true,
+    }))) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = 0;
     await supabase.storage.from('songs').remove([`${row.id}/drums.mp3`, `${row.id}/band.mp3`]);
@@ -253,10 +265,13 @@ function Editor({ row }: { row: SongRow }) {
     if (!r) return setMsg({ text: pick('Ez a minta még egy ütemben sem szól: előbb tedd be a dalba (SONG fül), hogy legyen hozzá hang.', 'This pattern is not in any bar yet: place it in the song first (SONG tab) so it has audio.'), err: true });
     if (!engine) return setMsg({ text: pick('A sávok még töltődnek.', 'The tracks are still loading.'), err: true });
     const cat = p.type === 'fill' ? 'fillek' : 'grooveok';
-    if (!confirm(pick(
-      `„${name}” a ${p.type === 'fill' ? 'Fillek' : 'Groove-ok'} közé kerül tananyagként, a dal ${r.from}–${r.to}. ütemének hangjával. Mehet?`,
-      `"${name}" goes to ${p.type === 'fill' ? 'Fills' : 'Grooves'} in the library, with the audio of bars ${r.from}–${r.to}. Go ahead?`,
-    ))) return;
+    if (!(await askConfirm(pick('Tananyagba', 'To library'), {
+      message: pick(
+        `„${name}” a ${p.type === 'fill' ? 'Fillek' : 'Groove-ok'} közé kerül tananyagként, a dal ${r.from}–${r.to}. ütemének hangjával.`,
+        `"${name}" goes to ${p.type === 'fill' ? 'Fills' : 'Grooves'} in the library, with the audio of bars ${r.from}–${r.to}.`,
+      ),
+      ok: pick('Mehet', 'Go ahead'),
+    }))) return;
     if (!(await saveNow())) return;
     setMsg({ text: pick('hang kivágása és feltöltése…', 'cutting and uploading audio…') });
     const [t0, t1] = engine.timing.range(r.from, r.to);
@@ -286,7 +301,8 @@ function Editor({ row }: { row: SongRow }) {
   const [sel, setSel] = useState<number[]>([]);
   const anchor = useRef(0);
   const clip = useRef<BarRef[] | null>(null);
-  const [panel, setPanel] = useState<{ title: string; snap: string } | null>(null);
+  const [panel, setPanel] = useState<{ title: string; snap: string; bar?: number } | null>(null);
+  const [barLoop, setBarLoop] = useState<number | null>(null);   // az alsó panel ütemének önálló lejátszása (loopban)
   const [menu, setMenu] = useState<{ x: number; y: number; sec?: number } | null>(null);
   const [palTab, setPalTab] = useState<'groove' | 'fill' | 'sec'>('groove');
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -314,7 +330,7 @@ function Editor({ row }: { row: SongRow }) {
     setSel([gi]);
     anchor.current = gi;
     setMenu(null);
-    setPanel({ title: `${gi + 1}. ${pick('ütem', 'bar')}`, snap });
+    setPanel({ title: `${gi + 1}. ${pick('ütem', 'bar')}`, snap, bar: gi });
     bump();
   };
   const openPattern = (k: string) => {
@@ -323,8 +339,30 @@ function Editor({ row }: { row: SongRow }) {
     setPanel({ title: model.pname(k), snap });
     bump();
   };
+  const stopBarLoop = () => {
+    const e = engRef.current;
+    if (!e || barLoop === null) return;
+    e.pause();
+    e.setLoop(null);
+    setBarLoop(null);
+    setPlaying(false);
+  };
+  /** csak ez az egy ütem szól, körbe-körbe; újra megnyomva megáll */
+  const playBar = (gi: number) => {
+    const e = engRef.current;
+    if (!e) return;
+    if (barLoop === gi && e.playing && e.loop) return stopBarLoop();
+    e.pause();
+    const end = gi + 2 > model.S.downbeats.length ? e.duration : model.barStart(gi + 2);
+    e.setLoop([model.barStart(gi + 1), end]);
+    e.seek(model.barStart(gi + 1));
+    e.play();
+    setBarLoop(gi);
+    setPlaying(true);
+  };
   const closePanel = (ok: boolean) => {
     if (!panel) return;
+    stopBarLoop();
     if (!ok) model.restoreSnap(panel.snap);
     setPanel(null);
     commit(() => {});
@@ -341,16 +379,18 @@ function Editor({ row }: { row: SongRow }) {
   };
   const clear = () => sorted.length && commit(() => model.placeOn(sorted, null));
   const lineBreak = () => sorted.length && commit(() => model.toggleBreak(sorted[sorted.length - 1]));
-  const saveAs = (type: PatternType) => {
+  const saveAs = async (type: PatternType) => {
     if (!sorted.length) return;
-    const name = prompt(type === 'fill' ? pick('A fill neve:', 'Fill name:') : pick('A groove neve:', 'Groove name:'))?.trim();
+    const name = await askText(type === 'fill' ? pick('Mentés fillként', 'Save as fill') : pick('Mentés groove-ként', 'Save as groove'), '', {
+      label: type === 'fill' ? pick('A fill neve', 'Fill name') : pick('A groove neve', 'Groove name'),
+    });
     if (!name) return;
     commit(() => model.saveAsElement(sorted, name, type));
     setPalTab(type);
     setMsg({ text: pick(`„${name}” bekerült a ${type === 'fill' ? 'fillek' : 'groove-ok'} közé`, `"${name}" added to the ${type === 'fill' ? 'fills' : 'grooves'}`) });
   };
-  const newSection = (gi: number, name?: string) => {
-    const n = (name ?? prompt(pick('A szekció neve:', 'Section name:'), 'VERSE'))?.trim().toUpperCase();
+  const newSection = async (gi: number, name?: string) => {
+    const n = (name ?? (await askText(pick('Új szekció', 'New section'), 'VERSE', { label: pick('A szekció neve', 'Section name'), ok: pick('Létrehozás', 'Create') })))?.trim().toUpperCase();
     if (n) commit(() => model.addSectionAt(gi, n));
   };
 
@@ -580,6 +620,17 @@ function Editor({ row }: { row: SongRow }) {
       {panel && (
         <section className="se-panel" aria-label={pick('Ütem szerkesztése', 'Edit bar')}>
           <div className="se-panel-head">
+            {panel.bar !== undefined && (
+              <button
+                className={`se-barplay${barLoop === panel.bar && playing && !!engine?.loop ? ' on' : ''}`}
+                onClick={() => playBar(panel.bar!)}
+                disabled={!engine}
+                aria-label={barLoop === panel.bar && playing && !!engine?.loop ? pick('Az ütem megállítása', 'Stop this bar') : pick('Csak ez az ütem, ismételve', 'Loop this bar only')}
+                title={pick('Csak ez az ütem, ismételve', 'Loop this bar only')}
+              >
+                {barLoop === panel.bar && playing && !!engine?.loop ? <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg> : <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>}
+              </button>
+            )}
             <h2>{panel.title}</h2>
             <span>{model.tab === 'song' ? pick('Egy groove-os ütem átírva variáció lesz; a groove maga nem változik.', 'Editing a groove bar makes a variation; the groove itself stays.') : pick('Az elemet minden ütem játssza, ahol szerepel.', 'Every bar using this part changes.')}</span>
             <span className="sp" />
@@ -610,9 +661,10 @@ function Editor({ row }: { row: SongRow }) {
             </>
           ) : (
             <>
-              <button onClick={() => {
-                const n = prompt(pick('A szekció neve:', 'Section name:'), model.blocks[menu.sec!].name)?.trim();
-                if (n) commit(() => model.rename(menu.sec!, n));
+              <button onClick={async () => {
+                const si = menu.sec!;
+                const n = await askText(pick('Szekció átnevezése', 'Rename section'), model.blocks[si].name, { label: pick('A szekció neve', 'Section name') });
+                if (n) commit(() => model.rename(si, n));
               }}>{pick('Átnevezés…', 'Rename…')}</button>
               <button onClick={() => commit(() => model.setTacet(menu.sec!, !model.blocks[menu.sec!].tacet))}>
                 {model.blocks[menu.sec].tacet ? pick('Van benne dob (tacet ki)', 'Drums play (tacet off)') : pick('Tacet: nincs benne dob', 'Tacet: no drums')}
@@ -734,8 +786,12 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
         {!song && (
           <span className="ed-lens" title={pick('a minta hossza ütemben', 'pattern length in bars')}>
             {LENS.map((n) => (
-              <button key={n} className={n === L ? 'on' : ''} onClick={() => {
-                if (n < L && !confirm(pick(`„${model.pname(k)}” ${L} ütemből ${n} ütemes lesz: a ${n + 1}–${L}. ütem kottája törlődik. Mehet?`, `"${model.pname(k)}" goes from ${L} to ${n} bars: bars ${n + 1}–${L} are deleted. Go ahead?`))) return;
+              <button key={n} className={n === L ? 'on' : ''} onClick={async () => {
+                if (n < L && !(await askConfirm(pick(`„${model.pname(k)}” ${n} ütemes lesz`, `"${model.pname(k)}" becomes ${n} bar${n > 1 ? 's' : ''}`), {
+                  message: pick(`A ${n + 1}–${L}. ütem kottája törlődik.`, `Bars ${n + 1}–${L} are deleted.`),
+                  ok: pick('Rövidítés', 'Shorten'),
+                  danger: true,
+                }))) return;
                 commit(() => model.setLen(k, n));
               }}>{n} {pick('ÜTEM', n === 1 ? 'BAR' : 'BARS')}</button>
             ))}
@@ -745,9 +801,13 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
         <button className="btn small" onClick={() => onLibrary(k)} title={pick('Önálló tananyag lesz (Groove-ok / Fillek), a dalból kivágott hangjával', 'Becomes a library item (Grooves / Fills) with its audio cut from the song')}>{pick('TANANYAGBA', 'TO LIBRARY')}</button>
         {!song && <button className="btn small" onClick={() => commit(() => model.duplicate())} title={pick('Új, önálló elem ennek a másolatából', 'A new, separate part copied from this one')}>{pick('MÁSOLAT', 'COPY')}</button>}
         {!song && (
-          <button className="btn small" onClick={() => {
+          <button className="btn small" onClick={async () => {
             const { n, withVariants } = model.deleteCount();
-            if (n && !confirm(pick(`„${model.pname(k)}” ${n} ütemben szerepel${withVariants ? ' (a variációival együtt)' : ''}; ott szünet lesz helyette. Törlöd?`, `"${model.pname(k)}" is used in ${n} bars${withVariants ? ' (with its variations)' : ''}; they become rests. Delete?`))) return;
+            if (n && !(await askConfirm(pick(`Törlöd: „${model.pname(k)}”?`, `Delete "${model.pname(k)}"?`), {
+              message: pick(`${n} ütemben szerepel${withVariants ? ' (a variációival együtt)' : ''}; ott szünet lesz helyette.`, `It is used in ${n} bars${withVariants ? ' (with its variations)' : ''}; they become rests.`),
+              ok: pick('Törlés', 'Delete'),
+              danger: true,
+            }))) return;
             commit(() => model.deletePattern());
           }}>{pick('TÖRLÉS', 'DELETE')}</button>
         )}

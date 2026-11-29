@@ -1,3 +1,4 @@
+import { askConfirm, notify } from '../components/AppDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ClipPlayer, StoredClipPlayer } from '../components/ClipPlayer';
@@ -149,11 +150,11 @@ export function LessonComposer() {
 
   const save = async () => {
     if (!supabase || !draft || !number) return;
-    if (!draft.entries.length && !draft.notes.trim()) return alert(pick('Válassz tananyagot, vagy írj összefoglalót.', 'Choose library items or write a summary.'));
+    if (!draft.entries.length && !draft.notes.trim()) return void notify(pick('Válassz tananyagot, vagy írj összefoglalót.', 'Choose library items or write a summary.'));
     setBusy(true);
     const fail = (message: string) => {
       setBusy(false);
-      alert(/position/.test(message) ? pick('A mentéshez egyszer le kell futtatni a supabase/007_anyag_sorrend.sql fájlt a Supabase SQL Editorban.', 'To save, run supabase/007_anyag_sorrend.sql once in the Supabase SQL Editor.') : /bars|bpm|materials_kind_check/.test(message) ? pick('A mentéshez egyszer le kell futtatni a supabase/005_ora_tananyagbol.sql fájlt a Supabase SQL Editorban.', 'To save, run supabase/005_ora_tananyagbol.sql once in the Supabase SQL Editor.') : message);
+      void notify(/position/.test(message) ? pick('A mentéshez egyszer le kell futtatni a supabase/007_anyag_sorrend.sql fájlt a Supabase SQL Editorban.', 'To save, run supabase/007_anyag_sorrend.sql once in the Supabase SQL Editor.') : /bars|bpm|materials_kind_check/.test(message) ? pick('A mentéshez egyszer le kell futtatni a supabase/005_ora_tananyagbol.sql fájlt a Supabase SQL Editorban.', 'To save, run supabase/005_ora_tananyagbol.sql once in the Supabase SQL Editor.') : message);
     };
     const row = {
       date: draft.date,
@@ -219,9 +220,9 @@ export function LessonComposer() {
   };
 
   const removeLesson = async () => {
-    if (!supabase || !lesson || !confirm(pick('Törlöd ezt az órát? (A hozzá csatolt anyagok megmaradnak, csak az órához kötés szűnik meg.)', 'Delete this lesson? (Its materials stay, they are just no longer tied to the lesson.)'))) return;
+    if (!supabase || !lesson || !(await askConfirm(pick('Törlöd ezt az órát? (A hozzá csatolt anyagok megmaradnak, csak az órához kötés szűnik meg.)', 'Delete this lesson? (Its materials stay, they are just no longer tied to the lesson.)'), { ok: pick('Törlés', 'Delete'), danger: true }))) return;
     const { error } = await supabase.from('lessons').delete().eq('id', lesson.id);
-    if (error) return alert(error.message);
+    if (error) return void notify(error.message);
     nav(`/diak/${id}`, { replace: true });
   };
 

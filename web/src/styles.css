@@ -5038,6 +5038,27 @@ button.song-row:hover {
   color: var(--ink);
 }
 
+.se-barplay {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mint);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+}
+
+.se-barplay svg {
+  width: 20px;
+  height: 20px;
+}
+
+.se-barplay.on {
+  box-shadow: 0 0 0 4px rgba(112, 248, 186, 0.3);
+}
+
 /* jobb klikk menü */
 .se-menu {
   position: fixed;
@@ -6078,4 +6099,134 @@ button.song-row:hover {
   margin-right: -8px;
   border-radius: 50%;
   color: var(--mint);
+}
+
+/* az app saját párbeszédablaka (elnevezés, megerősítés, üzenet) */
+.ad-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 8, 7, 0.62);
+  backdrop-filter: blur(3px);
+  animation: ad-fade 0.14s ease-out;
+}
+
+.ad-box {
+  width: min(440px, 100%);
+  padding: 24px 24px 20px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1.5px solid rgba(252, 247, 255, 0.14);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  animation: ad-pop 0.16s ease-out;
+}
+
+.ad-box h2 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-stretch: 78%;
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--mint);
+}
+
+.ad-box p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+.ad-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.ad-field span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.ad-field input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(252, 247, 255, 0.25);
+  background: rgba(252, 247, 255, 0.06);
+  color: var(--paper);
+  font-size: 17px;
+  font-weight: 700;
+  outline: none;
+}
+
+.ad-field input:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(112, 248, 186, 0.22);
+}
+
+.ad-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.ad-actions button {
+  min-width: 104px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ad-cancel {
+  border: 1.5px solid rgba(252, 247, 255, 0.35);
+  background: transparent;
+  color: var(--paper);
+}
+
+.ad-ok {
+  border: 0;
+  background: var(--mint);
+  color: var(--ink);
+}
+
+.ad-ok.danger {
+  background: #ff6b6b;
+  color: var(--ink);
+}
+
+.ad-ok:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ad-actions button:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+
+@keyframes ad-fade {
+  from { opacity: 0; }
+}
+
+@keyframes ad-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-wrap,
+  .ad-box { animation: none; }
 }

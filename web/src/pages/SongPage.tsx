@@ -1,3 +1,4 @@
+import { onSpace } from '../lib/spaceKey';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -133,16 +134,7 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
     setPlaying(e.playing);
   }, []);
 
-  useEffect(() => {
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.code !== 'Space' || /INPUT|SELECT|TEXTAREA|BUTTON/.test((ev.target as HTMLElement).tagName)) return;
-      if (routeOf(song, selKey).view === 'all') return;
-      ev.preventDefault();
-      toggle();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [toggle, song, selKey]);
+  useEffect(() => onSpace(toggle, () => routeOf(song, selKey).view !== 'all'), [toggle, song, selKey]);
 
   // a kezdőlapon, vagy ha a lista minden eleme csukva, nincs mit szólnia
   useEffect(() => {

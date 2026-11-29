@@ -1,3 +1,4 @@
+import { DialogHost } from './components/AppDialog';
 import { useEffect, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PlaybackProvider } from './audio/playback';
@@ -102,6 +103,7 @@ export function App() {
               </Routes>
             </Shell>
           </HashRouter>
+          <DialogHost />
         </PlaybackProvider>
       </AuthProvider>
     </I18nProvider>

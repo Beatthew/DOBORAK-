@@ -1,3 +1,4 @@
+import { notify } from '../components/AppDialog';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { TopBar } from '../components/TopBar';
@@ -18,7 +19,7 @@ export function Library() {
     e.preventDefault();
     if (!supabase || !name.trim()) return;
     const { error } = await supabase.from('library_categories').insert({ name: name.trim() });
-    if (error) return alert(/library_categories/.test(error.message) ? text(MISSING_TABLES) : error.message);
+    if (error) return void notify(/library_categories/.test(error.message) ? text(MISSING_TABLES) : error.message);
     setName('');
     setAdding(false);
     void reload();

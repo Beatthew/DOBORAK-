@@ -1,3 +1,4 @@
+import { notify } from '../components/AppDialog';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { MoneyIcon } from '../components/Icons';
@@ -131,7 +132,7 @@ function AddStudent({ onDone }: { onDone: () => void }) {
       .from('profiles')
       .insert({ full_name: name.trim(), email: email.trim().toLowerCase(), role: 'student' });
     setBusy(false);
-    if (error) return alert(/duplicate|unique/i.test(error.message) ? pick('Ezzel az email címmel már van diák.', 'There is already a student with this email.') : error.message);
+    if (error) return void notify(/duplicate|unique/i.test(error.message) ? pick('Ezzel az email címmel már van diák.', 'There is already a student with this email.') : error.message);
     onDone();
   };
 

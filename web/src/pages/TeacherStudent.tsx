@@ -1,3 +1,4 @@
+import { askConfirm, notify } from '../components/AppDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MaterialCard } from '../components/MaterialCard';
@@ -46,7 +47,7 @@ export function TeacherStudent() {
   }, [load]);
 
   const del = async (m: Material) => {
-    if (!supabase || !confirm(`${pick('Törlöd', 'Delete')}: ${text(m.title || KIND_LABEL[m.kind])}?`)) return;
+    if (!supabase || !(await askConfirm(`${pick('Törlöd', 'Delete')}: ${text(m.title || KIND_LABEL[m.kind])}?`, { ok: pick('Törlés', 'Delete'), danger: true }))) return;
     if (m.file_path) await supabase.storage.from('materials').remove([m.file_path]);
     await supabase.from('materials').delete().eq('id', m.id);
     void load();
@@ -131,7 +132,7 @@ function StudentEmail({ student, onSaved }: { student: Profile; onSaved: () => v
     setBusy(true);
     const { error } = await supabase.from('profiles').update({ email: value }).eq('id', student.id);
     setBusy(false);
-    if (error) return alert(/duplicate|unique/i.test(error.message) ? pick('Ezzel az email címmel már van diák.', 'There is already a student with this email.') : error.message);
+    if (error) return void notify(/duplicate|unique/i.test(error.message) ? pick('Ezzel az email címmel már van diák.', 'There is already a student with this email.') : error.message);
     onSaved();
   };
 
@@ -170,9 +171,9 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
-    if (kind === 'song' && !ref) return alert(pick('Válassz dalt.', 'Choose a song.'));
+    if (kind === 'song' && !ref) return void notify(pick('Válassz dalt.', 'Choose a song.'));
     if (kind !== 'song' && !ref && !file && !link.trim() && !note.trim() && !title.trim())
-      return alert(pick('Adj meg legalább egy fájlt, linket vagy jegyzetet.', 'Add at least a file, a link or a note.'));
+      return void notify(pick('Adj meg legalább egy fájlt, linket vagy jegyzetet.', 'Add at least a file, a link or a note.'));
     setBusy(true);
     let filePath: string | null = null;
     if (file) {
@@ -182,7 +183,7 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
       const up = await supabase.storage.from('materials').upload(filePath, file, { contentType: file.type || undefined });
       if (up.error) {
         setBusy(false);
-        return alert(`${pick('A feltöltés nem sikerült', 'Upload failed')}: ${up.error.message}`);
+        return void notify(`${pick('A feltöltés nem sikerült', 'Upload failed')}: ${up.error.message}`);
       }
     }
     const { error } = await supabase.from('materials').insert({
@@ -197,7 +198,7 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
       note: note.trim(),
     });
     setBusy(false);
-    if (error) return alert(error.message);
+    if (error) return void notify(error.message);
     onDone();
   };
 

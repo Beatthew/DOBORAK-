@@ -1,3 +1,4 @@
+import { notify } from '../components/AppDialog';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -73,7 +74,7 @@ export async function openFile(path: string) {
   const { data, error } = await supabase.storage.from('materials').createSignedUrl(path, 60 * 10);
   if (error || !data) {
     win?.close();
-    alert('A fájlt nem sikerült megnyitni.');
+    void notify('A fájlt nem sikerült megnyitni.');
     return;
   }
   if (win) win.location.href = data.signedUrl;

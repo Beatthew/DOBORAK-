@@ -1,3 +1,4 @@
+import { askConfirm, notify } from '../components/AppDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ClipPlayer, StoredClipPlayer } from '../components/ClipPlayer';
@@ -52,10 +53,10 @@ export function LibraryItem() {
   }
 
   const remove = async () => {
-    if (!supabase || !confirm(`${pick('Törlöd', 'Delete')}: ${text(item.title)}?`)) return;
+    if (!supabase || !(await askConfirm(`${pick('Törlöd', 'Delete')}: ${text(item.title)}?`, { ok: pick('Törlés', 'Delete'), danger: true }))) return;
     if (item.image_path) await supabase.storage.from('materials').remove([item.image_path]);
     const { error } = await supabase.from('library_items').delete().eq('id', item.id);
-    if (error) return alert(error.message);
+    if (error) return void notify(error.message);
     nav(`/tananyag/${cat}`, { replace: true });
   };
 
