@@ -49,6 +49,31 @@ function head(inst: string, x: number) {
 const quarterRest = (x: number, y: number) =>
   `<path d="M${x - 2} ${y - 14}l7 9-6 6 7 9c-6-3-10 0-6 6" fill="none" stroke="${C.ink}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`;
 
+/** 8-ad (n=1) vagy 16-od (n=2) szünet; dot = pontozott */
+function flagRest(x: number, n: number, dot = false) {
+  const top = yPos(3), sx = (y: number) => x + 7 - (y - top) * 0.28;
+  const bottom = top + 14 + (n - 1) * 8;
+  let g = `<line x1="${sx(top)}" y1="${top}" x2="${sx(bottom)}" y2="${bottom}" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/>`;
+  for (let k = 0; k < n; k++) {
+    const fy = top + k * 8, cx = sx(fy) - 7;
+    g += `<circle cx="${cx}" cy="${fy + 1}" r="2.7" fill="${C.ink}"/><path d="M${cx} ${fy + 2}Q${cx + 4} ${fy + 4.5} ${sx(fy)} ${fy}" fill="none" stroke="${C.ink}" stroke-width="1.8" stroke-linecap="round"/>`;
+  }
+  if (dot) g += `<circle cx="${x + 11}" cy="${yPos(3)}" r="2" fill="${C.ink}"/>`;
+  return g;
+}
+/** a negyeden belül az első hang előtti szünet(ek), a felosztás szerint pontosan */
+function leadRests(bx: number, bw: number, m: number, k: number) {
+  const at = (i: number) => bx + 8 + (i / m) * bw;
+  if (m === 2) return flagRest(at(0), 1);
+  if (m === 4) return k === 1 ? flagRest(at(0), 2) : flagRest(at(0), 1, k === 3);
+  if (m === 3) return Array.from({ length: k }, (_, i) => flagRest(at(i), 1)).join('');
+  // szextola: két 16-od = egy 8-ad szünet, a maradék 16-od
+  let g = '', i = 0;
+  for (; i + 2 <= k; i += 2) g += flagRest(at(i), 1);
+  if (i < k) g += flagRest(at(i), 2);
+  return g;
+}
+
 /** egy ütem: num = ütemszám (vagy felirat), a jelölések (FILL / RIDE) a dal ütemszáma alapján */
 export function drawBar(beats: Beats | null | undefined, x0: number, w: number, num: number | string, marks?: Marks) {
   let g = '';
@@ -77,6 +102,7 @@ export function drawBar(beats: Beats | null | undefined, x0: number, w: number, 
       g += quarterRest(bx + 8, yPos(4));
       return;
     }
+    if (notes[0].i > 0) g += leadRests(bx, bw, m, notes[0].i);
     notes.forEach((n, j) => {
       n.x = bx + 8 + (n.i / m) * bw;
       const d = ((notes[j + 1] ? notes[j + 1].i : m) - n.i) / m;
@@ -87,6 +113,11 @@ export function drawBar(beats: Beats | null | undefined, x0: number, w: number, 
         if (mod === 'g')
           g += `<text x="${n.x - 10}" y="${yPos(POS[ins]) + 4.5}" text-anchor="middle" font-size="14" fill="${C.ink}">(</text><text x="${n.x + 10}" y="${yPos(POS[ins]) + 4.5}" text-anchor="middle" font-size="14" fill="${C.ink}">)</text>`;
       });
+      // pontozott hang (16-odos felosztásban három 16-odnyi hossz)
+      if (m === 4 && d === 0.75) {
+        const p = Math.max(...toks.map(([ins]) => POS[ins]));
+        g += `<circle cx="${n.x + 12}" cy="${yPos(p % 2 === 0 ? p - 1 : p)}" r="2" fill="${C.ink}"/>`;
+      }
       const low = Math.max(...toks.map(([ins]) => yPos(POS[ins])));
       n.sx = n.x + 6;
       g += `<line x1="${n.sx}" x2="${n.sx}" y1="${low - 2}" y2="${STEM_TOP}" stroke="${C.ink}" stroke-width="1.6"/>`;

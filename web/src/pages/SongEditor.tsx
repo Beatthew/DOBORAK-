@@ -305,6 +305,7 @@ function Editor({ row }: { row: SongRow }) {
     } else {
       setSel([gi]);
       anchor.current = gi;
+      seekBar(gi + 1); // a lejátszás innen folytatódik (ha áll, innen indul)
     }
   };
   const openBar = (gi: number) => {
@@ -568,7 +569,7 @@ function Editor({ row }: { row: SongRow }) {
               );
             })}
           </div>
-          <p className="se-keys">{pick('Kattintás: kijelölés · Shift: tartomány · Ctrl: hozzáadás · dupla katt: szerkesztés · jobb klikk: menü · Ctrl+C / Ctrl+V · Enter: sortörés · Delete: ürítés · a szekciójelölőket húzd', 'Click: select · Shift: range · Ctrl: add · double-click: edit · right-click: menu · Ctrl+C / Ctrl+V · Enter: line break · Delete: clear · drag the section markers')}</p>
+          <p className="se-keys">{pick('Kattintás: kijelölés, a lejátszás innen indul · Shift: tartomány · Ctrl: hozzáadás · dupla katt: szerkesztés · jobb klikk: menü · Ctrl+C / Ctrl+V · Enter: sortörés · Delete: ürítés · a szekciójelölőket húzd', 'Click: select, playback starts here · Shift: range · Ctrl: add · double-click: edit · right-click: menu · Ctrl+C / Ctrl+V · Enter: line break · Delete: clear · drag the section markers')}</p>
         </main>
 
         <aside className="se-mixer">
