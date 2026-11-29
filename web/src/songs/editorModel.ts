@@ -496,6 +496,15 @@ export class EditorModel {
     return rows;
   }
   refAt = (gi: number) => this.flatBars()[gi] ?? null;
+  /** az ütemet tartalmazó, ép több ütemes minta összes ütemének indexe (k@1 … k@L egymás után); különben csak [gi] */
+  groupOf(gi: number, all = this.flatBars()): number[] {
+    const ref = all[gi];
+    if (!this.okRef(ref)) return [gi];
+    const k = keyOf(ref)!, L = this.plen(k), start = gi - (partOf(ref) - 1);
+    if (L < 2 || start < 0) return [gi];
+    for (let i = 0; i < L; i++) if (all[start + i] !== refOf(k, i + 1)) return [gi];
+    return Array.from({ length: L }, (_, i) => start + i);
+  }
   blockOfBar = (gi: number) => this.blockAtBar(gi + 1);
   /** a kijelölt ütemekbe egy minta (több ütemes minta sorban ismétlődve); k = null: ürítés */
   placeOn(indices: number[], k: string | null) {

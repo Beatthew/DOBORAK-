@@ -346,15 +346,17 @@ function Editor({ row }: { row: SongRow }) {
 
   const pickBar = (gi: number, e: ReactMouseEvent) => {
     setMenu(null);
+    const grp = model.groupOf(gi);   // egy több ütemes groove egy egység: mindig az egész jelölődik ki
     if (e.shiftKey) {
-      const lo = Math.min(anchor.current, gi), hi = Math.max(anchor.current, gi);
+      const ag = model.groupOf(anchor.current);
+      const lo = Math.min(ag[0], grp[0]), hi = Math.max(ag[ag.length - 1], grp[grp.length - 1]);
       setSel(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i));
     } else if (e.ctrlKey || e.metaKey || e.altKey) {
-      setSel((cur) => (cur.includes(gi) ? cur.filter((x) => x !== gi) : [...cur, gi]));
-      anchor.current = gi;
+      setSel((cur) => (cur.includes(gi) ? cur.filter((x) => !grp.includes(x)) : [...cur, ...grp.filter((x) => !cur.includes(x))]));
+      anchor.current = grp[0];
     } else {
-      setSel([gi]);
-      anchor.current = gi;
+      setSel(grp);
+      anchor.current = grp[0];
       seekBar(gi + 1); // a lejátszás innen folytatódik (ha áll, innen indul)
     }
   };
@@ -511,7 +513,7 @@ function Editor({ row }: { row: SongRow }) {
     if (e.button !== 0) return;
     e.preventDefault();
     const x0 = e.clientX, w0 = side === 'left' ? leftW : rightW;
-    const [min, max] = side === 'left' ? [190, 520] : [180, 420];
+    const [min, max] = side === 'left' ? [220, 520] : [180, 420];
     let w = w0;
     const move = (ev: PointerEvent) => {
       w = Math.round(Math.min(max, Math.max(min, w0 + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX))));
@@ -801,16 +803,20 @@ function Editor({ row }: { row: SongRow }) {
                       </button>
                     </>
                   )}
-                  {r.map((gi) => {
+                  {r.map((gi, ri) => {
                     const ref = flat[gi], ok = model.okRef(ref), p = ok ? model.patterns[keyOf(ref)!] : null;
-                    const tag = !p ? '' : p.draft ? pick('saját', 'own') : model.pname(ref);
+                    // több ütemes groove egyben: közös keret, egy felirat a sor elején lévő részén
+                    const grp = model.groupOf(gi, flat), inGrp = grp.length > 1;
+                    const gFirst = inGrp && (gi === grp[0] || ri === 0), gLast = inGrp && (gi === grp[grp.length - 1] || ri === r.length - 1);
+                    const showTag = !inGrp || gFirst;
+                    const tag = !p || !showTag ? '' : p.draft ? pick('saját', 'own') : model.pname(ref);
                     const tagCls = !p ? '' : p.draft ? ' own' : p.type === 'fill' ? ' fill' : p.variantOf ? ' var' : '';
                     const tacet = model.blocks[model.blockOfBar(gi)]?.tacet;
                     return (
                       <button
                         key={gi}
                         data-gi={gi}
-                        className={`se-bar${sel.includes(gi) ? ' sel' : ''}${gi === nowBar ? ' now' : ''}${tacet ? ' tacet' : ''}`}
+                        className={`se-bar${sel.includes(gi) ? ' sel' : ''}${gi === nowBar ? ' now' : ''}${tacet ? ' tacet' : ''}${inGrp ? ` grp${gFirst ? ' g-first' : ''}${gLast ? ' g-last' : ''}${p?.type === 'fill' ? ' g-fill' : ''}` : ''}`}
                         onClick={(e) => pickBar(gi, e)}
                         onDoubleClick={() => openBar(gi)}
                         onContextMenu={(e) => {
@@ -823,7 +829,12 @@ function Editor({ row }: { row: SongRow }) {
                         onDrop={onDrop(gi, null)}
                         aria-label={`${gi + 1}. ${pick('ütem', 'bar')}${tag ? ` · ${tag}` : ''}`}
                       >
-                        {tag && <span className={`se-tag${tagCls}`}>{tag}{p && model.plen(keyOf(ref)) > 1 ? ` ${partOf(ref)}/${model.plen(keyOf(ref))}` : ''}</span>}
+                        {tag && (
+                          <span className={`se-tag${tagCls}${inGrp ? ' grp' : ''}`}>
+                            {tag}
+                            {inGrp ? ` · ${grp.length} ${pick('ütem', 'bars')}${gi !== grp[0] ? ` (${partOf(ref)}/${grp.length})` : ''}` : p && model.plen(keyOf(ref)) > 1 ? ` ${partOf(ref)}/${model.plen(keyOf(ref))}` : ''}
+                          </span>
+                        )}
                         <span className="se-notes" dangerouslySetInnerHTML={{ __html: barSvgCached(model.partBeats(ref), model.partHands(ref), gi + 1, model.isFillKey(ref)) }} />
                         {model.breaks.has(gi) && <span className="se-break" title={pick('Kézi sortörés (Enter)', 'Manual line break (Enter)')}>↵</span>}
                       </button>
