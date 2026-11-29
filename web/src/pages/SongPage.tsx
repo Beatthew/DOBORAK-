@@ -19,7 +19,7 @@ import type { Beats, ElementPart, SongData } from '../songs/types';
    URL: /dal/<id> (Minden) · /dal/<id>/grooves | fills (lista, semmi sincs nyitva) · e3 / e3v1 (az az elem nyitva)
    · all (teljes szám) · s2 (a 2. szekció ismételve). */
 
-type View = 'all' | 'groove' | 'fill' | 'song';
+type View = 'all' | 'groove' | 'fill' | 'section' | 'song';
 type I18nFns = Pick<ReturnType<typeof useI18n>, 'pick' | 'text'>;
 /** a lejátszó képkockánként hívja: az aktuális ütem, hol tart benne, szól-e */
 type FrameFn = (bar: number, frac: number, on: boolean, t: number) => void;
@@ -32,8 +32,25 @@ interface Route {
   sec: number | null;
 }
 
+/** a dal szekciói, mindegyik csak egyszer (Verse 1 / Verse 2 = Verse): az első előfordulás, és hányszor szól a dalban.
+    A tacet (dob nélküli) szekciók kimaradnak. */
+function uniqueSections(song: SongData) {
+  const seen = new Map<string, { i: number; name: string; count: number }>();
+  song.sections.forEach((x, i) => {
+    if (x.tacet) return;
+    const name = x.name.trim().replace(/\s*\d+$/, '') || x.name.trim();
+    const k = name.toLowerCase();
+    const cur = seen.get(k);
+    if (cur) cur.count++;
+    else seen.set(k, { i, name, count: 1 });
+  });
+  return [...seen.values()];
+}
+
 function routeOf(song: SongData, key: string): Route {
-  const m = /^e(\d+)(?:v(\d+))?$/.exec(key), s = /^s(\d+)$/.exec(key);
+  const m = /^e(\d+)(?:v(\d+))?$/.exec(key), s = /^s(\d+)$/.exec(key), u = /^u(\d+)$/.exec(key);
+  if (u && song.sections[+u[1]]) return { view: 'section', open: key, sec: null };
+  if (key === 'sections') return { view: 'section', open: null, sec: null };
   if (m && song.elements[+m[1]] && (!m[2] || song.elements[+m[1]].variants[+m[2] - 1])) return { view: song.elements[+m[1]].type, open: key, sec: null };
   if (key === 'grooves') return { view: 'groove', open: null, sec: null };
   if (key === 'fills') return { view: 'fill', open: null, sec: null };
@@ -46,6 +63,10 @@ function routeOf(song: SongData, key: string): Route {
 function firstKey(song: SongData, view: View) {
   if (view === 'all') return '';
   if (view === 'song') return 'all';
+  if (view === 'section') {
+    const u = uniqueSections(song)[0];
+    return u ? `u${u.i}` : null;
+  }
   const i = song.elements.findIndex((e) => e.type === view);
   return i >= 0 ? `e${i}` : null;
 }
@@ -169,6 +190,7 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
       <SongHeader song={song} view={route.view} base={base} />
       {route.view === 'all' && <SongHome song={song} go={go} />}
       {(route.view === 'groove' || route.view === 'fill') && <ElementList song={song} type={route.view} open={route.open} {...player} i18n={{ pick, text }} />}
+      {route.view === 'section' && <SectionList song={song} open={route.open} {...player} i18n={{ pick, text }} />}
       {route.view === 'song' && <FullSong song={song} sec={route.sec} {...player} />}
     </div>
   );
@@ -190,7 +212,7 @@ function SongHeader({ song, view, base }: { song: SongData; view: View; base: st
   const { pathname, state } = useLocation() as { pathname: string; state: { back?: string } | null };
   const { profile } = useAuth();
   const back = state?.back ?? (profile?.role === 'teacher' ? '/tananyag/dalok' : '/');
-  const tabs: [View, string][] = [['all', pick('Minden', 'All')], ['groove', pick('Groove-ok', 'Grooves')], ['fill', pick('Fillek', 'Fills')], ['song', pick('Teljes szám', 'Full song')]];
+  const tabs: [View, string][] = [['all', pick('Minden', 'All')], ['groove', pick('Groove-ok', 'Grooves')], ['fill', pick('Fillek', 'Fills')], ['section', pick('Szekciók', 'Sections')], ['song', pick('Teljes szám', 'Full song')]];
   const meta = [song.artist, song.bpm ? `${Math.round(song.bpm)} BPM` : ''].filter(Boolean).join(' · ');
   return (
     <header className="sp-top">
@@ -247,6 +269,13 @@ const SongIcon = () => (
     <circle cx="9" cy="18" r="1.6" fill="currentColor" />
   </svg>
 );
+const SectionIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3" y="5" width="7" height="6" rx="1.5" />
+    <rect x="14" y="5" width="7" height="6" rx="1.5" />
+    <rect x="3" y="14" width="18" height="5" rx="1.5" />
+  </svg>
+);
 const Chevron = () => (
   <svg className="sp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M6 9l6 6 6-6" />
@@ -259,6 +288,7 @@ function SongHome({ song, go }: { song: SongData; go: (key: string) => void }) {
   const cards: { view: View; title: string; count: string; sub: string; icon: JSX.Element }[] = [
     { view: 'groove', title: pick('Groove-ok', 'Grooves'), count: pick(`${grooves} groove`, `${grooves} grooves`), sub: pick('Egyenként, a dal saját hangjával ismételve', 'One by one, looped with the song audio'), icon: <GrooveIcon /> },
     { view: 'fill', title: pick('Fillek', 'Fills'), count: pick(`${fills} fill`, `${fills} fills`), sub: pick('Az előtte lévő ütemmel együtt, körbe', 'With the bar before, looped'), icon: <FillIcon /> },
+    { view: 'section', title: pick('Szekciók', 'Sections'), count: pick(`${uniqueSections(song).length} szekció`, `${uniqueSections(song).length} sections`), sub: pick('Minden rész egyszer, ismételve (a verze, a refrén…)', 'Each part once, looped (verse, chorus…)'), icon: <SectionIcon /> },
     { view: 'song', title: pick('Teljes szám', 'Full song'), count: pick(`${song.score.length - 1} ütem · ${song.sections.length} szekció`, `${song.score.length - 1} bars · ${song.sections.length} sections`), sub: pick('Elejétől végéig, vagy egy szekció ismételve', 'Start to finish, or one section looped'), icon: <SongIcon /> },
   ];
   return (
@@ -350,8 +380,49 @@ function ElementList({ song, type, open, i18n, ...player }: Player & { song: Son
   );
 }
 
+/* ---------------------------------------------------------------- Szekciók: minden rész egyszer */
+
+function SectionList({ song, open, i18n, ...player }: Player & { song: SongData; open: string | null; i18n: I18nFns }) {
+  const { pick, text } = i18n;
+  const items = useMemo(
+    () =>
+      uniqueSections(song).map((u) => {
+        const x = song.sections[u.i];
+        const part: ElementPart = { name: u.name, beats: song.score[x.from] as Beats, bars: range(x.from, x.to).map((b) => song.score[b] as Beats), loop: [x.from, x.to] };
+        return { key: `u${u.i}`, name: text(u.name), count: u.count, from: x.from, to: x.to, part };
+      }),
+    [song, text],
+  );
+  return (
+    <main className="page sp-list section">
+      <p className="sp-lead">{pick(`${items.length} szekció · mindegyik egyszer, akárhányszor szól a dalban`, `${items.length} sections · each once, however often it plays in the song`)}</p>
+      {items.map((it) => {
+        const isOpen = it.key === open;
+        const n = it.to - it.from + 1;
+        return (
+          <section key={it.key} className={`sp-item${isOpen ? ' open' : ''}`}>
+            <button type="button" className="sp-item-head" aria-expanded={isOpen} onClick={() => player.go(isOpen ? 'sections' : it.key)}>
+              <span className="sp-item-name">
+                <b>{it.name}</b>
+                <span>
+                  {it.count > 1 ? pick(`${it.count}× a dalban · `, `${it.count}× in the song · `) : ''}
+                  {pick(`${it.from}–${it.to}. ütem`, `bars ${it.from}–${it.to}`)}
+                </span>
+              </span>
+              <span className="sp-item-tag">{pick(`${n} ÜTEM`, n > 1 ? `${n} BARS` : '1 BAR')}</span>
+              <Chevron />
+            </button>
+            {isOpen && <OpenItem song={song} part={it.part} isFill={false} seq name={it.name} {...player} />}
+          </section>
+        );
+      })}
+      <p className="sp-foot">{pick('A szekció első előfordulása szól ismételve, a dal saját hangjával.', 'The first time the section appears is looped, with the song audio.')}</p>
+    </main>
+  );
+}
+
 /** a kinyitott elem: a kotta (fillnél halványan előtte a beszálló ütem), ismétlés, lejátszás, keverő */
-function OpenItem({ song, part, isFill, name, engine, err, playing, toggle, bar, frame }: Player & { song: SongData; part: ElementPart; isFill: boolean; name: string }) {
+function OpenItem({ song, part, isFill, seq = false, name, engine, err, playing, toggle, bar, frame }: Player & { song: SongData; part: ElementPart; isFill: boolean; seq?: boolean; name: string }) {
   const { t, pick } = useI18n();
   const marks = useMemo(() => marksOf(song), [song]);
   const [mixer, setMixer] = useState(false);
@@ -397,14 +468,14 @@ function OpenItem({ song, part, isFill, name, engine, err, playing, toggle, bar,
         setPlayhead(pv ?? null, on && li === 0 ? 0 : -1, frac);
         rest.forEach((svg) => setPlayhead(svg, on && li > 0 ? li - 1 : -1, frac, true));
       } else {
-        const idx = li >= 0 ? bars.indexOf(song.score[b] as Beats) : -1;
+        const idx = li < 0 ? -1 : seq ? li : bars.indexOf(song.score[b] as Beats);
         el.querySelectorAll('svg').forEach((svg, r) => setPlayhead(svg, on ? idx - r * 2 : -1, frac, true));
       }
     };
     return () => {
       frame.current = null;
     };
-  }, [frame, loopBars, isFill, part, song, svgs]);
+  }, [frame, loopBars, isFill, seq, part, song, svgs]);
 
   const rep = Math.max(1, loopBars.indexOf(bar) + 1);
   return (

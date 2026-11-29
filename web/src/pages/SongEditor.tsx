@@ -646,7 +646,31 @@ function Editor({ row }: { row: SongRow }) {
       </header>
 
       <div className="se-body">
-        <Palette model={model} tab={palTab} onTab={setPalTab} onEdit={openPattern} onLibrary={(k) => void toLibrary(k)} />
+        <Palette
+          model={model}
+          tab={palTab}
+          onTab={setPalTab}
+          onEdit={openPattern}
+          onLibrary={(k) => void toLibrary(k)}
+          curSec={bar >= 1 ? model.blockOfBar(bar - 1) : -1}
+          selSec={(() => {
+            const i = sorted.length ? model.blockOfBar(sorted[0]) : -1, x = sp[i];
+            return x && sorted.length === x.to - x.from + 1 && sorted[0] === x.from - 1 ? i : -1;
+          })()}
+          onSection={(si, shift) => {
+            const x = sp[si];
+            if (!x) return;
+            sheetRef.current?.querySelector(`[data-gi="${x.from - 1}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            if (shift) {
+              setSel(Array.from({ length: x.to - x.from + 1 }, (_, i) => x.from - 1 + i));
+              anchor.current = x.from - 1;
+            } else {
+              setSel([x.from - 1]);
+              anchor.current = x.from - 1;
+              seekBar(x.from);
+            }
+          }}
+        />
 
         <div className="se-stage">
         <main
@@ -829,7 +853,16 @@ function Editor({ row }: { row: SongRow }) {
 
 /* ---------------------------------------------------------------- bal panel: groove-ok, fillek, szekciójelölők */
 
-function Palette({ model, tab, onTab, onEdit, onLibrary }: { model: EditorModel; tab: 'groove' | 'fill' | 'sec'; onTab: (t: 'groove' | 'fill' | 'sec') => void; onEdit: (k: string) => void; onLibrary: (k: string) => void }) {
+function Palette({ model, tab, onTab, onEdit, onLibrary, curSec, selSec, onSection }: {
+  model: EditorModel;
+  tab: 'groove' | 'fill' | 'sec';
+  onTab: (t: 'groove' | 'fill' | 'sec') => void;
+  onEdit: (k: string) => void;
+  onLibrary: (k: string) => void;
+  curSec: number;
+  selSec: number;
+  onSection: (si: number, shift: boolean) => void;
+}) {
   const { pick } = useI18n();
   const uses = model.useCount();
   const drag = (data: string) => (e: ReactDragEvent) => {
@@ -871,6 +904,25 @@ function Palette({ model, tab, onTab, onEdit, onLibrary }: { model: EditorModel;
                 <span key={n} className="se-marker" draggable onDragStart={drag(`sec:${n}`)}>{n}</span>
               ))}
             </div>
+            <h3 className="se-struct-h">{pick('A dal szerkezete', 'Song structure')}</h3>
+            <ol className="se-struct">
+              {model.spans().map((x, si) => {
+                const b = model.blocks[si];
+                return (
+                  <li key={si}>
+                    <button
+                      className={`${si === curSec ? 'now' : ''}${si === selSec ? ' sel' : ''}${b?.tacet ? ' tacet' : ''}`}
+                      onClick={(e) => onSection(si, e.shiftKey)}
+                      title={pick('Kattintás: ugrás ide · Shift + katt: az egész szekció kijelölése', 'Click: jump here · Shift + click: select the whole section')}
+                    >
+                      <b>{b?.name}</b>
+                      <span>{x.from}–{x.to}</span>
+                      <small>{x.to - x.from + 1} {pick('ütem', 'bars')}{b?.tacet ? ' · TACET' : ''}</small>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
             <p className="hint">{pick('Saját név: jobb klikk egy ütemen → Új szekció itt. A kottán lévő jelölőket fel-le húzhatod; jobb klikkel átnevezheted, tacetre állíthatod vagy törölheted.', 'Own name: right-click a bar → New section here. Drag the markers on the sheet; right-click to rename, set tacet or delete.')}</p>
           </>
         ) : (

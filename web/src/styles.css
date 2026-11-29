@@ -6302,3 +6302,99 @@ button.song-row:hover {
 .se-zoom .pct.fit {
   color: var(--mint);
 }
+
+/* a SZEKCIÓK fülön: a dal aktuális szerkezete */
+.se-struct-h {
+  margin: 18px 0 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.se-struct {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.se-struct button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 8px;
+  padding: 8px 10px;
+  border: var(--line) solid var(--track);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.se-struct button:hover {
+  border-color: var(--teal);
+}
+
+.se-struct b {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.se-struct span {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+}
+
+.se-struct small {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.se-struct button.now {
+  border-color: var(--mint);
+  box-shadow: inset 4px 0 0 var(--mint);
+}
+
+.se-struct button.sel {
+  background: rgba(112, 248, 186, 0.22);
+}
+
+.se-struct button.tacet b {
+  opacity: 0.55;
+}
+
+/* Szekciók: minden rész egyszer (diák dal oldala) */
+.sp-filter a.f-section.on {
+  background: #9fd3c7;
+}
+
+.sp-card.section {
+  background: #9fd3c7;
+}
+
+.sp-card.section .sp-card-icon {
+  color: #9fd3c7;
+}
+
+.sp-list.section {
+  --acc: #9fd3c7;
+  --tint: #e2f3ef;
+  --edge: #5fa597;
+}
+
+@media (max-width: 480px) {
+  .sp-filter a {
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
+  }
+}
