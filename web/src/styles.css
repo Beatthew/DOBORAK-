@@ -3416,11 +3416,25 @@ label.form textarea.code {
 }
 
 .ed-grid-bar {
+  position: relative;
   display: grid;
   grid-template-columns: 92px repeat(4, minmax(64px, 1fr));
   gap: 4px 6px;
   align-items: center;
   min-width: 420px;
+}
+
+.ed-grid-ph {
+  position: absolute;
+  bottom: 0;
+  z-index: 2;
+  display: none;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--mint);
+  box-shadow: 0 0 12px rgba(112, 248, 186, 0.7);
+  pointer-events: none;
 }
 
 .ed-grid .gbar {
@@ -4780,17 +4794,34 @@ button.song-row:hover {
 }
 
 /* a kottalap */
+.se-stage {
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+
 .se-canvas {
   min-height: 0;
   overflow: auto;
+  cursor: default;
   border: var(--line) solid var(--track);
   border-radius: 10px;
   background: #e9ecea;
 }
 
+.se-canvas.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.se-canvas.panning * {
+  cursor: grabbing !important;
+}
+
+/* a lap fix szélességű, a nagyítás (zoom) arányosan méretezi */
 .se-sheet {
-  width: min(1120px, calc(100% - 36px));
-  margin: 18px auto 120px;
+  width: 1120px;
+  margin: 18px auto 40px;
   padding: 26px 30px 40px 104px;
   background: #fff;
   border-radius: 4px;
@@ -4960,10 +4991,9 @@ button.song-row:hover {
 }
 
 .se-keys {
-  margin: -100px auto 0;
-  max-width: 1120px;
-  padding: 8px 14px;
-  background: #e9ecea;
+  margin: 34px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(0, 8, 7, 0.1);
   font-size: 11px;
   font-weight: 700;
   opacity: 0.7;
@@ -6229,4 +6259,46 @@ button.song-row:hover {
 @media (prefers-reduced-motion: reduce) {
   .ad-wrap,
   .ad-box { animation: none; }
+}
+
+/* nagyítás a vászon jobb alsó sarkában */
+.se-zoom {
+  position: absolute;
+  right: 22px;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 6px 20px rgba(0, 8, 7, 0.25);
+}
+
+.se-zoom button {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.se-zoom button:hover {
+  background: rgba(252, 247, 255, 0.12);
+}
+
+.se-zoom .pct {
+  min-width: 58px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.se-zoom .pct.fit {
+  color: var(--mint);
 }

@@ -9,10 +9,13 @@ import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { EditorModel, INST, LENS, SUBDIV, keyOf, parseBeat, partOf } from '../songs/editorModel';
 import { SongEngine } from '../songs/engine';
-import { rowSVG } from '../songs/notation';
+import { rowSVG, setPlayhead } from '../songs/notation';
 import { dropSong, findSong, loadSongData, patchSong, useSongs, type SongRow } from '../songs/store';
 import { applyRegrid, irregularBars, type BarRef, type PatternType } from '../songs/structure';
 import type { Beats } from '../songs/types';
+
+/** a lap szélessége 100%-on, és a nagyítás határai */
+const SHEET_W = 1120, ZMIN = 0.25, ZMAX = 2.5;
 
 /* A dal szerkesztője: a MuseScore egyszerűsített változata. Középen a teljes dal egy kottalapon (4 ütemes sorok,
    a szekciójelölők a kottán, fel-le húzhatók); bal oldalt a groove-ok, fillek és szekciójelölők (ráhúzhatók); jobbra a keverő.
@@ -152,6 +155,25 @@ function Editor({ row }: { row: SongRow }) {
     engine?.seek(model.barStart(n));
   };
 
+  /* ütem-loop közben (alsó panel Play gombja) a lejátszófej végigfut a panel kottáján és a rácson,
+     hogy látszódjon: ez az egy ütem szól, körbe-körbe. frac = hol tart a loopban (0–1), null = nincs loop */
+  const loopHead = (frac: number | null) => {
+    const box = document.querySelector<HTMLElement>('.ed-pe-preview');
+    if (!box) return;
+    const part = Math.max(1, +(box.dataset.part || 1)), on = frac !== null && box.dataset.loop === '1';
+    box.querySelectorAll<SVGSVGElement>('svg').forEach((svg, si) => setPlayhead(svg, on && si === Math.floor((part - 1) / 2) ? (part - 1) % 2 : -1, frac ?? 0));
+    document.querySelectorAll<HTMLElement>('.ed-grid-bar').forEach((bar, bi) => {
+      const ph = bar.querySelector<HTMLElement>('.ed-grid-ph');
+      if (!ph) return;
+      if (!on || bi !== part - 1) return void (ph.style.display = 'none');
+      const sels = bar.querySelectorAll<HTMLElement>('select');
+      const x0 = sels[0].offsetLeft, x1 = sels[sels.length - 1].offsetLeft + sels[sels.length - 1].offsetWidth;
+      ph.style.display = 'block';
+      ph.style.left = `${x0 + frac! * (x1 - x0)}px`;
+      ph.style.top = `${sels[0].offsetTop + sels[0].offsetHeight + 2}px`;
+    });
+  };
+
   // képkockánként: a folyamatsáv közvetlenül, az ütem és a mutatott szekció állapotként (ütemenként egyszer)
   useEffect(() => {
     if (!engine) return;
@@ -168,6 +190,7 @@ function Editor({ row }: { row: SongRow }) {
         const b = model.barAt(t);
         return old === b ? old : b;
       });
+      loopHead(engine.loop && engine.playing ? (t - engine.loop[0]) / (engine.loop[1] - engine.loop[0]) : null);
     };
     frame();
     return () => cancelAnimationFrame(raf);
@@ -375,7 +398,15 @@ function Editor({ row }: { row: SongRow }) {
   const paste = () => {
     if (!clip.current) return setMsg({ text: pick('A vágólap üres (Ctrl+C)', 'The clipboard is empty (Ctrl+C)'), err: true });
     if (!sorted.length) return;
-    commit(() => model.pasteRefs(sorted, clip.current!));
+    const c = clip.current;
+    // ha kevesebb ütem van kijelölve, mint amennyi a vágólapon van: az egész vágólap bekerül az első kijelölt ütemtől
+    // (a dal végéig); különben a kijelölést tölti ki, ismételve
+    const targets = sorted.length < c.length
+      ? Array.from({ length: Math.min(c.length, model.totalBars() - sorted[0]) }, (_, i) => sorted[0] + i)
+      : sorted;
+    commit(() => model.pasteRefs(targets, c));
+    setSel(targets);
+    setMsg({ text: pick(`beillesztve: ${targets.length} ütem`, `pasted: ${targets.length} bars`) });
   };
   const clear = () => sorted.length && commit(() => model.placeOn(sorted, null));
   const lineBreak = () => sorted.length && commit(() => model.toggleBreak(sorted[sorted.length - 1]));
@@ -451,6 +482,100 @@ function Editor({ row }: { row: SongRow }) {
     return el ? +el.dataset.gi! : null;
   };
 
+  /* ---------- nagyítható vászon ----------
+     Ctrl + görgő (vagy két ujjas csípés a touchpaden): nagyítás a mutató körül · a ＋ / − / % gombok ·
+     Ctrl + / Ctrl − / Ctrl 0 · üres helyen (vagy középső gombbal bárhol) húzva a vászon mozog.
+     „fit” = a lap kitölti a vászon szélességét; ez követi az ablak méretét. A nagyítás eszközönként megmarad. */
+  const canvasRef = useRef<HTMLElement>(null);
+  const [zoom, setZoomState] = useState<number | 'fit'>(() => {
+    try {
+      const v = localStorage.getItem('beathub.editorZoom');
+      return v && v !== 'fit' && +v > 0 ? +v : 'fit';
+    } catch {
+      return 'fit';
+    }
+  });
+  const [canvasW, setCanvasW] = useState(1200);
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setCanvasW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const fitZ = Math.min(1.25, Math.max(ZMIN, (canvasW - 36) / SHEET_W));
+  const z = zoom === 'fit' ? fitZ : zoom;
+  const zRef = useRef(z);
+  zRef.current = z;
+  /** új nagyítás; (cx, cy) = a vászon azon pontja (képernyő-koordináta), ami a helyén marad */
+  const zoomTo = useCallback((next: number | 'fit', cx?: number, cy?: number) => {
+    const el = canvasRef.current, old = zRef.current;
+    const nz = next === 'fit' ? Math.min(1.25, Math.max(ZMIN, (el ? el.clientWidth - 36 : 1200) / SHEET_W)) : Math.min(ZMAX, Math.max(ZMIN, next));
+    try {
+      localStorage.setItem('beathub.editorZoom', String(next === 'fit' ? 'fit' : nz));
+    } catch {
+      /* privát ablak */
+    }
+    setZoomState(next === 'fit' ? 'fit' : nz);
+    if (!el || nz === old) return;
+    const r = el.getBoundingClientRect();
+    const mx = (cx ?? r.left + r.width / 2) - r.left, my = (cy ?? r.top + r.height / 2) - r.top;
+    const k = nz / old, left = (el.scrollLeft + mx) * k - mx, top = (el.scrollTop + my) * k - my;
+    zRef.current = nz;
+    requestAnimationFrame(() => el.scrollTo({ left, top }));
+  }, []);
+  useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      zoomTo(zRef.current * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomTo]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || /INPUT|TEXTAREA/.test((e.target as HTMLElement).tagName)) return;
+      if (e.key === '+' || e.key === '=') zoomTo(zRef.current * 1.2);
+      else if (e.key === '-') zoomTo(zRef.current / 1.2);
+      else if (e.key === '0') zoomTo('fit');
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [zoomTo]);
+  // húzás: üres helyen bal gombbal, bárhol középső gombbal; kis mozgás = sima kattintás (kijelölés törlése)
+  const pan = useRef<{ x: number; y: number; l: number; t: number; moved: boolean } | null>(null);
+  const onCanvasDown = (e: React.PointerEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement, el = canvasRef.current;
+    if (!el || !(e.button === 1 || (e.button === 0 && !t.closest('button, select, input, a, .se-zoom')))) return;
+    if (e.button === 1) e.preventDefault();
+    pan.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, moved: false };
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* a mutató már nincs lenyomva */
+    }
+  };
+  const onCanvasMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = pan.current, el = canvasRef.current;
+    if (!d || !el) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    d.moved = true;
+    el.classList.add('panning');
+    el.scrollLeft = d.l - (e.clientX - d.x);
+    el.scrollTop = d.t - (e.clientY - d.y);
+  };
+  const onCanvasUp = () => {
+    const d = pan.current;
+    pan.current = null;
+    canvasRef.current?.classList.remove('panning');
+    if (d && !d.moved) setSel([]);
+  };
+
   const rows = model.rowsLayout();
   const sp = model.spans();
   const startOf = new Map(sp.map((x, i) => [x.from - 1, i]));
@@ -523,8 +648,17 @@ function Editor({ row }: { row: SongRow }) {
       <div className="se-body">
         <Palette model={model} tab={palTab} onTab={setPalTab} onEdit={openPattern} onLibrary={(k) => void toLibrary(k)} />
 
-        <main className="se-canvas" onClick={(e) => e.target === e.currentTarget && setSel([])}>
-          <div className="se-sheet" ref={sheetRef}>
+        <div className="se-stage">
+        <main
+          className="se-canvas"
+          ref={canvasRef}
+          onPointerDown={onCanvasDown}
+          onPointerMove={onCanvasMove}
+          onPointerUp={onCanvasUp}
+          onPointerCancel={onCanvasUp}
+          onAuxClick={(e) => e.button === 1 && e.preventDefault()}
+        >
+          <div className="se-sheet" ref={sheetRef} style={{ zoom: z }}>
             <h1>{title}</h1>
             <p className="se-sub">{[row.artist, `${S.bpm} BPM`, `${model.totalBars()} ${pick('ütem', 'bars')}`].filter(Boolean).join(' · ')}</p>
             {rows.map((r) => {
@@ -561,7 +695,14 @@ function Editor({ row }: { row: SongRow }) {
                           pinDrag.current = null;
                           sheetRef.current?.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
                           if (!d) return;
-                          if (!d.moved) return seekBar(sp[si].from);
+                          if (!d.moved) {
+                            if (e.shiftKey) {
+                              setSel(Array.from({ length: sp[si].to - sp[si].from + 1 }, (_, i) => sp[si].from - 1 + i));
+                              anchor.current = sp[si].from - 1;
+                              return;
+                            }
+                            return seekBar(sp[si].from);
+                          }
                           const gi = barUnder(e.clientX, e.clientY);
                           if (gi !== null && gi !== sp[si].from - 1) commit(() => model.moveSectionStart(si, gi));
                         }}
@@ -608,9 +749,15 @@ function Editor({ row }: { row: SongRow }) {
                 </div>
               );
             })}
+          <p className="se-keys">{pick('Kattintás: kijelölés, a lejátszás innen indul · Shift: tartomány · Ctrl + görgő: nagyítás · üres helyen húzva: mozgatás · Shift + katt a szekciójelölőre: az egész szekció · Ctrl: hozzáadás · dupla katt: szerkesztés · jobb klikk: menü · Ctrl+C / Ctrl+V · Enter: sortörés · Delete: ürítés · a szekciójelölőket húzd', 'Click: select, playback starts here · Shift: range · Ctrl + wheel: zoom · drag empty space: pan · Shift + click a section marker: the whole section · Ctrl: add · double-click: edit · right-click: menu · Ctrl+C / Ctrl+V · Enter: line break · Delete: clear · drag the section markers')}</p>
           </div>
-          <p className="se-keys">{pick('Kattintás: kijelölés, a lejátszás innen indul · Shift: tartomány · Ctrl: hozzáadás · dupla katt: szerkesztés · jobb klikk: menü · Ctrl+C / Ctrl+V · Enter: sortörés · Delete: ürítés · a szekciójelölőket húzd', 'Click: select, playback starts here · Shift: range · Ctrl: add · double-click: edit · right-click: menu · Ctrl+C / Ctrl+V · Enter: line break · Delete: clear · drag the section markers')}</p>
         </main>
+        <div className="se-zoom" role="group" aria-label={pick('Nagyítás', 'Zoom')}>
+          <button onClick={() => zoomTo(z / 1.25)} aria-label={pick('Kicsinyítés (Ctrl −)', 'Zoom out (Ctrl −)')} title={pick('Kicsinyítés · Ctrl + görgő', 'Zoom out · Ctrl + wheel')}>−</button>
+          <button className={`pct${zoom === 'fit' ? ' fit' : ''}`} onClick={() => zoomTo('fit')} title={pick('Laphoz igazítás (Ctrl 0)', 'Fit to width (Ctrl 0)')}>{Math.round(z * 100)}%</button>
+          <button onClick={() => zoomTo(z * 1.25)} aria-label={pick('Nagyítás (Ctrl +)', 'Zoom in (Ctrl +)')} title={pick('Nagyítás · Ctrl + görgő', 'Zoom in · Ctrl + wheel')}>+</button>
+        </div>
+        </div>
 
         <aside className="se-mixer">
           <SongMixer engine={engine} variant="console" />
@@ -812,7 +959,7 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
           }}>{pick('TÖRLÉS', 'DELETE')}</button>
         )}
       </div>
-      <div className="ed-pe-preview" dangerouslySetInnerHTML={{ __html: preview.join('') }} />
+      <div className="ed-pe-preview" data-loop={song ? 1 : 0} data-part={song ? cur : 1} dangerouslySetInnerHTML={{ __html: preview.join('') }} />
       <div
         className="ed-grid"
         ref={grid}
@@ -854,6 +1001,7 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
           const beats = [0, 1, 2, 3].map((i) => b * 4 + i);
           return (
             <div key={b} className="ed-grid-bar">
+              <i className="ed-grid-ph" aria-hidden="true" />
               {L > 1 && <div className={`gbar${b + 1 === cur ? ' cur' : ''}`}>{b + 1}. {pick('ÜTEM', 'BAR')}{b + 1 === cur ? pick(' · ez az ütem', ' · this bar') : ''}</div>}
               <span />
               {beats.map((bi) => (
