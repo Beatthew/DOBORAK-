@@ -23,6 +23,35 @@ const SHEET_W = 1120, ZMIN = 0.25, ZMAX = 2.5;
    (mentés groove-ként / fillként…) · Ctrl+C / Ctrl+V · Enter: sortörés · Delete: ürítés. Minden változtatás magától mentődik
    (a songs.structure-be), és a közzétett dalt a diákok azonnal az újjal kapják. A logika: songs/editorModel.ts. */
 
+/* helyi biztonsági mentés: minden szerkesztés azonnal ebbe a böngészőbe is bekerül (szekciók, minták, sortörések,
+   az ütemrács nélkül), és csak sikeres mentés után törlődik. Ha a mentés elakad (hálózat, hibás adat), újranyitáskor
+   visszaállítható, így a munka nem vész el. */
+const draftKey = (id: string) => `beathub.songDraft.${id}`;
+const readDraft = (id: string): { at: number; snap: string } | null => {
+  try {
+    return JSON.parse(localStorage.getItem(draftKey(id)) || 'null');
+  } catch {
+    return null;
+  }
+};
+const writeDraft = (id: string, snap: string) => {
+  try {
+    localStorage.setItem(draftKey(id), JSON.stringify({ at: Date.now(), snap }));
+  } catch {
+    /* tele a tárhely / tiltva */
+  }
+};
+const dropDraft = (id: string, snap?: string) => {
+  try {
+    if (snap === undefined || readDraft(id)?.snap === snap) localStorage.removeItem(draftKey(id));
+  } catch {
+    /* tiltva */
+  }
+};
+
+/** egy dalra egyszerre csak egy visszaállítás-kérdés (a React fejlesztői módban kétszer futó effekt se kérdezzen kétszer) */
+const asking = new Set<string>();
+
 const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /** egy ütem kottája (kézrenddel), a dal ütemszámával; a fill ütem homokszínű alapot kap */
@@ -106,26 +135,57 @@ function Editor({ row }: { row: SongRow }) {
     clearTimeout(saveTimer.current);
     saveTimer.current = 0;
     if (!supabase) return false;
+    const snap = model.snap();
+    const kept = pick(' · a változtatások ebben a böngészőben megmaradtak', ' · your changes are kept in this browser');
     const { structure, error } = model.toStructure();
     if (error) {
-      setMsg({ text: error, err: true });
+      setMsg({ text: error + kept, err: true });
       return false;
     }
     const { data, error: dbErr } = await supabase.from('songs').update({ structure }).eq('id', row.id).select('updated_at').single();
     if (dbErr) {
-      setMsg({ text: dbErr.message, err: true });
+      setMsg({ text: dbErr.message + kept, err: true });
       return false;
     }
+    dropDraft(row.id, snap);   // csak ha azóta nem jött újabb szerkesztés
     model.S = structure;
     patchSong({ id: row.id, structure, updated_at: (data as { updated_at: string }).updated_at });
     setMsg({ text: pick('mentve', 'saved') });
     return true;
   }, [model, row.id, pick]);
   const scheduleSave = useCallback(() => {
+    writeDraft(row.id, model.snap());
     clearTimeout(saveTimer.current);
     setMsg({ text: pick('mentés…', 'saving…') });
     saveTimer.current = window.setTimeout(() => void saveNow(), 600);
-  }, [saveNow, pick]);
+  }, [saveNow, pick, model, row.id]);
+
+  // megnyitáskor: ha van el nem mentett helyi változat, visszaállítható
+  useEffect(() => {
+    const d = readDraft(row.id);
+    if (!d || d.snap === model.snap()) return void dropDraft(row.id);
+    if (asking.has(row.id)) return;
+    asking.add(row.id);
+    void askConfirm(pick('El nem mentett változtatások', 'Unsaved changes'), {
+      message: pick(
+        `Ebben a böngészőben megmaradt egy el nem mentett változat (${new Date(d.at).toLocaleString('hu-HU')}). Visszaállítod? Az ütemrács a mostani marad. Ha elveted, véglegesen törlődik.`,
+        `This browser kept an unsaved version (${new Date(d.at).toLocaleString()}). Restore it? The bar grid stays as it is now. If you discard it, it is gone for good.`,
+      ),
+      ok: pick('Visszaállítás', 'Restore'),
+    }).then((ok) => {
+      asking.delete(row.id);
+      if (!ok) return dropDraft(row.id);
+      try {
+        model.restoreSnap(d.snap);
+      } catch {
+        return dropDraft(row.id);
+      }
+      model.remember();
+      scheduleSave();
+      bump();
+    });
+  }, [row.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
   // kilépéskor a függő mentés nem vész el
   useEffect(() => () => {
     if (saveTimer.current) void saveNow();
