@@ -7,7 +7,7 @@ import { TopBar } from '../components/TopBar';
 import { songPath } from '../data/catalog';
 import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
-import { EditorModel, INST, LENS, SUBDIV, keyOf, parseBeat, partOf } from '../songs/editorModel';
+import { EditorModel, INST, LENS, SUBDIV, keyOf, parseBeat, partOf, type Mark } from '../songs/editorModel';
 import { SongEngine } from '../songs/engine';
 import { rowSVG, setPlayhead } from '../songs/notation';
 import { dropSong, findSong, loadSongData, patchSong, useSongs, type SongRow } from '../songs/store';
@@ -1014,6 +1014,24 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
   const { pick } = useI18n();
   const grid = useRef<HTMLDivElement>(null);
   const noteDrag = useRef<{ cell: HTMLElement; x: number; y: number; moved: boolean } | null>(null);
+  /** jobb klikk egy hangon: a jelölés menüje (hangsúly, ghost, flam) */
+  const [noteMenu, setNoteMenu] = useState<{ x: number; y: number; at: [number, number, string]; label: string } | null>(null);
+  useEffect(() => {
+    if (!noteMenu) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
+      if (e.type === 'pointerdown' && (e.target as HTMLElement).closest?.('.se-menu')) return;
+      setNoteMenu(null);
+    };
+    window.addEventListener('pointerdown', close, true);
+    window.addEventListener('keydown', close, true);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('pointerdown', close, true);
+      window.removeEventListener('keydown', close, true);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [noteMenu]);
   const k = model.editKey(), p = k ? model.patterns[k] : undefined;
   if (!k || !p) return null;
   const song = model.tab === 'song', L = model.plen(k);
@@ -1032,7 +1050,7 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
     preview.push(rowSVG(bars, bars.map((_, i) => (L > 1 ? `${b0 + i + 1}.` : '')), 560 * n));
   }
 
-  /* hangok: kattintás = hang → akcentus → ghost → törlés · egy hangot húzva másik cellára = áthelyezés
+  /* hangok: kattintás = hang be / ki · jobb klikk = hangsúly, ghost note, flam · egy hangot húzva másik cellára = áthelyezés
      (más hangszer, tag vagy ütem) · a rácson kívülre húzva = törlés */
   const cellAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('.ed-grid .cell') ?? null;
   const clearMarks = () => {
@@ -1110,7 +1128,7 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
           noteDrag.current = null;
           clearMarks();
           if (!d) return;
-          if (!d.moved) return commit(() => model.cycleCell(...pos(d.cell)));
+          if (!d.moved) return commit(() => model.toggleCell(...pos(d.cell)));
           const t = cellAt(e.clientX, e.clientY);
           if (t === d.cell) return;
           commit(() => model.moveCell(pos(d.cell), t ? pos(t) : null));
@@ -1118,6 +1136,12 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
         onPointerCancel={() => {
           noteDrag.current = null;
           clearMarks();
+        }}
+        onContextMenu={(e) => {
+          const c = (e.target as HTMLElement).closest<HTMLElement>('.cell');
+          if (!c) return;
+          e.preventDefault();
+          setNoteMenu({ x: e.clientX, y: e.clientY, at: pos(c), label: c.title });
         }}
       >
         {Array.from({ length: L }, (_, b) => {
@@ -1141,11 +1165,11 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
                         return (
                           <button
                             key={si}
-                            className={`cell${mod === undefined ? '' : mod === '>' ? ' on acc' : mod === 'g' ? ' on ghost' : ' on'}`}
+                            className={`cell${mod === undefined ? '' : ' on'}${mod === '>' || mod === '~>' ? ' acc' : ''}${mod === 'g' ? ' ghost' : ''}${mod === '~' || mod === '~>' ? ' flam' : ''}`}
                             data-beat={bi} data-slot={si} data-ins={ins}
                             title={`${name} · ${b + 1}. ${pick('ütem', 'bar')} ${(bi % 4) + 1}. ${pick('negyed', 'beat')} ${si + 1}/${slots[bi].length}`}
                           >
-                            {mod === '>' ? '>' : mod === 'g' ? '( )' : ''}
+                            {mod === '>' ? '>' : mod === 'g' ? '( )' : mod === '~' ? 'fl' : mod === '~>' ? 'fl >' : ''}
                           </button>
                         );
                       })}
@@ -1172,6 +1196,36 @@ function PatternEditor({ model, commit, onLibrary }: { model: EditorModel; commi
           );
         })}
       </div>
+      {noteMenu && (() => {
+        const [bi, si, ins] = noteMenu.at, cur = slots[bi]?.[si]?.get(ins);
+        const opts: [Mark, string][] = [
+          ['', pick('Sima hang', 'Plain note')],
+          ['>', pick('Hangsúly', 'Accent')],
+          ['g', pick('Ghost note', 'Ghost note')],
+          ['~', pick('Flam', 'Flam')],
+          ['~>', pick('Flam hangsúllyal', 'Accented flam')],
+        ];
+        const set = (m: Mark | null) => {
+          setNoteMenu(null);
+          commit(() => model.setMark(bi, si, ins, m));
+        };
+        return (
+          <div className="se-menu" role="menu" style={{ left: Math.min(noteMenu.x, window.innerWidth - 270), top: Math.min(noteMenu.y, window.innerHeight - 290) }}>
+            <p className="se-menu-head">{noteMenu.label}</p>
+            {opts.map(([m, name]) => (
+              <button key={m || 'plain'} role="menuitemradio" aria-checked={cur === m} className={cur === m ? 'main' : ''} onClick={() => set(m)}>
+                {name}<small>{cur === m ? '✓' : m === '>' ? '>' : m === 'g' ? '( )' : m === '~' ? 'LR / RL' : ''}</small>
+              </button>
+            ))}
+            {cur !== undefined && (
+              <>
+                <hr />
+                <button onClick={() => set(null)}>{pick('Törlés', 'Delete')}</button>
+              </>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }

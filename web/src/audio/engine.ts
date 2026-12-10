@@ -204,10 +204,12 @@ const SCORE_SAMPLE: Record<string, SampleName> = {
   c: 'crash', r: 'ride', h: 'hihat', o: 'hihat', t: 'tom1', u: 'tom2', s: 'snare', f: 'floortom', k: 'kick',
 };
 
-/** One notated hit: '(s)' is a ghost note, 's>' an accent. */
+/** One notated hit: '(s)' is a ghost note, 's>' an accent, 's~' a flam (a soft grace note just before the main stroke). */
 function scoreHit(c: AudioContext, t: number, token: string) {
-  const name = SCORE_SAMPLE[token.replace(/[()>]/g, '')];
-  if (name) sample(c, t, name, token.startsWith('(') ? 0.35 : token.endsWith('>') ? 1.2 : 1);
+  const name = SCORE_SAMPLE[token.replace(/[()>~]/g, '')];
+  if (!name) return;
+  if (token.includes('~')) sample(c, Math.max(c.currentTime, t - 0.03), name, 0.4);
+  sample(c, t, name, token.startsWith('(') ? 0.35 : token.endsWith('>') ? 1.2 : 1);
 }
 
 function hit(c: AudioContext, t: number, bar: Bar, i: number) {

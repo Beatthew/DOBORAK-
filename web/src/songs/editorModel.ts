@@ -19,7 +19,8 @@ export interface Block {
 }
 
 export type Tab = PatternType | 'song';
-export type Mark = '' | '>' | 'g';
+/** '' sima, '>' hangsúly, 'g' ghost, '~' flam, '~>' hangsúlyos flam */
+export type Mark = '' | '>' | 'g' | '~' | '~>';
 
 export const INST: [string, string][] = [
   ['c', 'CRASH'], ['r', 'RIDE'], ['o', 'NYITOTT HH'], ['h', 'HIHAT'], ['t', 'TAM'], ['u', 'KÖZÉP TAM'], ['s', 'PERGŐ'], ['f', 'ÁLLÓ TAM'], ['k', 'LÁBDOB'],
@@ -27,15 +28,17 @@ export const INST: [string, string][] = [
 const ORDER = 'crohtusfk';
 export const LENS = [1, 2, 4];
 export const SUBDIV: [number, string][] = [[1, 'negyed'], [2, '8-ad'], [3, 'triola'], [4, '16-od'], [6, 'szextola']];
-const NEXT_MARK: Record<string, Mark | undefined> = { '': '>', '>': 'g' };   // kattintás: hang → akcentus → ghost → (törlés)
 
 export const keyOf = (r: BarRef | undefined) => (r ? r.split('@')[0] : null);
 export const partOf = (r: BarRef | undefined) => (r ? +(r.split('@')[1] || 1) : 0);
 export const refOf = (k: string, n: number) => (n <= 1 ? k : `${k}@${n}`);
 
-/* egy negyed ↔ tagok: minden tag egy Map hangszer → jelölés ('' sima, '>' akcentus, 'g' ghost);
-   a szövegben az akcentus 's>', a ghost '(s)' */
-const parseTok = (tok: string): [string, Mark] => [tok.replace(/[()>]/g, ''), /^\(.*\)$/.test(tok) ? 'g' : tok.endsWith('>') ? '>' : ''];
+/* egy negyed ↔ tagok: minden tag egy Map hangszer → jelölés ('' sima, '>' akcentus, 'g' ghost, '~' flam, '~>' hangsúlyos flam);
+   a szövegben az akcentus 's>', a ghost '(s)', a flam 's~', a hangsúlyos flam 's~>' */
+const parseTok = (tok: string): [string, Mark] => [
+  tok.replace(/[()>~]/g, ''),
+  /^\(.*\)$/.test(tok) ? 'g' : tok.includes('~') ? (tok.endsWith('>') ? '~>' : '~') : tok.endsWith('>') ? '>' : '',
+];
 export const parseBeat = (str: string) => str.trim().split(/\s+/).map((sl) => new Map<string, Mark>(sl === '-' ? [] : sl.split('+').map(parseTok)));
 const serBeat = (slots: Map<string, Mark>[]) =>
   slots.map((m) => (m.size ? [...m].sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b)).map(([ins, mod]) => (mod === 'g' ? `(${ins})` : ins + mod)).join('+') : '-')).join(' ');
@@ -368,13 +371,20 @@ export class EditorModel {
       p.beats[+bi] = serBeat(cache[+bi]);
     });
   }
-  /** kattintás egy cellára: hang → akcentus → ghost → törlés */
-  cycleCell(bi: number, si: number, ins: string) {
+  /** kattintás egy cellára: hang be / ki */
+  toggleCell(bi: number, si: number, ins: string) {
     this.editCells((beat) => {
       const m = beat(bi)[si];
-      if (!m.has(ins)) m.set(ins, '');
-      else if (NEXT_MARK[m.get(ins)!] !== undefined) m.set(ins, NEXT_MARK[m.get(ins)!]!);
-      else m.delete(ins);
+      if (m.has(ins)) m.delete(ins);
+      else m.set(ins, '');
+    });
+  }
+  /** jobb klikk menü: a hang jelölése (null = törlés); üres cellán a hang is létrejön */
+  setMark(bi: number, si: number, ins: string, mark: Mark | null) {
+    this.editCells((beat) => {
+      const m = beat(bi)[si];
+      if (mark === null) m.delete(ins);
+      else m.set(ins, mark);
     });
   }
   /** egy hang áthelyezése (más hangszer, tag vagy ütem), a jelölésével; cél nélkül törlés */

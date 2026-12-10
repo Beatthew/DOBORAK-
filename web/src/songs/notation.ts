@@ -4,7 +4,7 @@ import type { Beats, SongData } from './types';
    egy ütem = 4 negyed; egy negyeden belül a szóközzel elválasztott tagok száma adja a felosztást
    (1 = negyed, 2 = 8-ad, 3 = triola, 4 = 16-od, 6 = szextola). '-' = szünet, '+' = egyszerre ütött hangszerek.
    h zárt hihat, o nyitott hihat, r ride, c crash, t kistam, u középtam, s pergő, f álló tam, k lábdob;
-   '(s)' ghost note, 's>' hangsúly. A beats tömb opcionális .hands mezője a kézrend (R / L). */
+   '(s)' ghost note, 's>' hangsúly, 's~' flam (előke: kis áthúzott 8-ad a hang előtt), 's~>' hangsúlyos flam. A beats tömb opcionális .hands mezője a kézrend (R / L). */
 
 const TOP = 46, GAP = 11, HS = GAP / 2, STEM_TOP = 8;
 export const PADL = 24, PADR = 14;
@@ -44,6 +44,17 @@ function head(inst: string, x: number) {
   } else {
     g += `<ellipse cx="${x}" cy="${y}" rx="6.4" ry="4.8" transform="rotate(-20 ${x} ${y})" fill="${C.ink}"/>`;
   }
+  return g;
+}
+/** flam előke: kis jegyfej a hang előtt, felfelé szárral, zászlóval és áthúzással */
+function grace(inst: string, x: number) {
+  const gx = x - 13, y = yPos(POS[inst]), sx = gx + 3.6, top = Math.min(y - 20, STEM_TOP + 10);
+  let g = 'hocr'.includes(inst)
+    ? `<path d="M${gx - 3} ${y - 3}L${gx + 3} ${y + 3}M${gx + 3} ${y - 3}L${gx - 3} ${y + 3}" stroke="${C.ink}" stroke-width="1.4"/>`
+    : `<ellipse cx="${gx}" cy="${y}" rx="3.9" ry="2.9" transform="rotate(-20 ${gx} ${y})" fill="${C.ink}"/>`;
+  g += `<line x1="${sx}" x2="${sx}" y1="${y - 1}" y2="${top}" stroke="${C.ink}" stroke-width="1.1"/>`;
+  g += `<path d="M${sx} ${top}q2.5 5 7 7" fill="none" stroke="${C.ink}" stroke-width="1.4"/>`;
+  g += `<line x1="${sx - 4}" y1="${top + 11}" x2="${sx + 6}" y2="${top + 3}" stroke="${C.ink}" stroke-width="1.1"/>`;
   return g;
 }
 const quarterRest = (x: number, y: number) =>
@@ -95,8 +106,14 @@ export function drawBar(beats: Beats | null | undefined, x0: number, w: number, 
     const bx = x0 + PADL + bi * bw;
     if (sticking)
       (hands![bi] || '').trim().split(/\s+/).forEach((h, i) => {
-        if (h === 'R' || h === 'L')
-          g += `<text x="${bx + 8 + (i / m) * bw}" y="${yPos(8) + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="${h === 'R' ? C.ink : C.head}">${h}</text>`;
+        if (h !== 'R' && h !== 'L') return;
+        const x = bx + 8 + (i / m) * bw;
+        // flamnél az előke a másik kézzel jön: LR / RL
+        if (slots[i] && slots[i] !== '-' && slots[i].includes('~')) {
+          const o = h === 'R' ? 'L' : 'R';
+          g += `<text x="${x - 10}" y="${yPos(8) + 15}" text-anchor="middle" font-size="10" font-weight="800" fill="${o === 'R' ? C.ink : C.head}">${o}</text>`;
+          g += `<text x="${x}" y="${yPos(8) + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="${h === 'R' ? C.ink : C.head}">${h}</text>`;
+        } else g += `<text x="${x}" y="${yPos(8) + 15}" text-anchor="middle" font-size="12" font-weight="800" fill="${h === 'R' ? C.ink : C.head}">${h}</text>`;
       });
     if (!notes.length) {
       g += quarterRest(bx + 8, yPos(4));
@@ -107,9 +124,10 @@ export function drawBar(beats: Beats | null | undefined, x0: number, w: number, 
       n.x = bx + 8 + (n.i / m) * bw;
       const d = ((notes[j + 1] ? notes[j + 1].i : m) - n.i) / m;
       n.lvl = m === 1 || d >= 1 ? 0 : m === 3 ? 1 : m === 6 ? 2 : d >= 0.5 ? 1 : 2;
-      const toks = n.inst.map((tok) => [tok.replace(/[()>]/g, ''), /^\(.*\)$/.test(tok) ? 'g' : tok.endsWith('>') ? '>' : ''] as const);
-      toks.forEach(([ins, mod]) => {
+      const toks = n.inst.map((tok) => [tok.replace(/[()>~]/g, ''), /^\(.*\)$/.test(tok) ? 'g' : tok.endsWith('>') ? '>' : '', tok.includes('~')] as const);
+      toks.forEach(([ins, mod, flam]) => {
         g += head(ins, n.x);
+        if (flam) g += grace(ins, n.x);
         if (mod === 'g')
           g += `<text x="${n.x - 10}" y="${yPos(POS[ins]) + 4.5}" text-anchor="middle" font-size="14" fill="${C.ink}">(</text><text x="${n.x + 10}" y="${yPos(POS[ins]) + 4.5}" text-anchor="middle" font-size="14" fill="${C.ink}">)</text>`;
       });

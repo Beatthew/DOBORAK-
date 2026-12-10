@@ -40,7 +40,7 @@ export const VOICE_SETS: VoiceSet[] = [
 /** A groove csak a megadott szólamokkal; az üresen maradt helyekre szünet kerül. */
 export function splitBar(bar: ScoreBar, voices: Voice[]): ScoreBar {
   const beats = bar.beats.map((beat) => {
-    const slots = beat.split(' ').map((slot) => slot.split('+').filter((t) => voices.includes(t.replace(/[()>]/g, '') as Voice)).join('+') || '-');
+    const slots = beat.split(' ').map((slot) => slot.split('+').filter((t) => voices.includes(t.replace(/[()>~]/g, '') as Voice)).join('+') || '-');
     return slots.every((s) => s === '-') ? '-' : slots.join(' ');
   });
   return { beats };

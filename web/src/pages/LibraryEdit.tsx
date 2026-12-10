@@ -37,7 +37,7 @@ function parseBeat(beat: string): Map<string, string>[] {
   return beat.trim().split(/\s+/).map((slot) => {
     const m = new Map<string, string>();
     if (slot !== '-')
-      slot.split('+').forEach((tok) => m.set(tok.replace(/[()>]/g, ''), tok.startsWith('(') ? 'g' : tok.endsWith('>') ? '>' : ''));
+      slot.split('+').forEach((tok) => m.set(tok.replace(/[()>~]/g, ''), tok.startsWith('(') ? 'g' : tok.includes('~') ? (tok.endsWith('>') ? '~>' : '~') : tok.endsWith('>') ? '>' : ''));
     return m;
   });
 }

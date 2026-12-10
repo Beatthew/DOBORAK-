@@ -245,7 +245,7 @@ export function subdivisionOf(bars: ScoreBar[]): Subdivision | null {
   return finest === 1 ? 'negyedes' : finest === 2 ? 'nyolcados' : 'tizenhatodos';
 }
 
-const TOKEN = /^(\([crhotusfk]\)|[crhotusfk]>?)$/;
+const TOKEN = /^(\([crhotusfk]\)|[crhotusfk]~?>?)$/;
 
 /** Kottakód → ütemek. Soronként egy ütem, a negyedek | jellel elválasztva: h+k h | h+s h | h+k h | h+s h
  *  A @-cal kezdődő sor az előtte lévő ütem kézrendje: @ R L | R L | R L | R L */
