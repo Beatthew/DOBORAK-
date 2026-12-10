@@ -5113,10 +5113,12 @@ button.song-row:hover {
   border: var(--line) solid var(--ink);
   border-radius: 8px;
   background: #fff;
+  color: var(--ink);
   box-shadow: 0 10px 30px rgba(0, 8, 7, 0.2);
 }
 
 .se-menu button {
+  color: inherit;
   display: flex;
   width: 100%;
   justify-content: space-between;
