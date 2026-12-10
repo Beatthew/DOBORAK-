@@ -222,7 +222,7 @@ export function toSongData(meta: SongMeta, s: Structure, files: { Drums: string;
 
 /* ---------------------------------------------------------------- mentés előtti ellenőrzés (a régi save_structure) */
 
-const BEAT = /^[-chortusfk+ ()>]+$/;
+const BEAT = /^[-chortusfk+ ()>~]+$/;
 
 /** A szerkesztő adatai mentésre készen: rossz kézrend és árva variáció kimarad; hibánál üzenetet ad. */
 export function cleanStructure(s: Structure): { structure: Structure; error: string } {
