@@ -17,7 +17,7 @@ import { KICK_PERMS_REF } from '../data/kickPermutations';
 import { VOICE_SPLIT_REF } from '../data/voiceSplit';
 import { RHYTHM_SCALE_REF } from '../data/rhythmScale';
 import { STROKES_REF } from '../data/strokes';
-import { findSticking } from '../data/stickings';
+import { workbenchOf } from '../data/stickings';
 import { StickingExercise } from '../components/StickingExercise';
 import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
@@ -90,15 +90,15 @@ export function LibraryItem() {
     );
   }
 
-  const sticking = findSticking(item.category, item.id);
-  if (sticking) {
+  const bench = workbenchOf(`${item.category}/${item.id}`);
+  if (bench) {
     return (
       <>
         <TopBar title={text(item.title)} backTo={`/tananyag/${cat}`} backLabel={backLabel}>
-          <p className="top-sub">{text(item.subtitle)} · {sticking.hands.replace(/(.{4})(?=.)/g, '$1 ')}</p>
+          <p className="top-sub">{text(item.subtitle)}</p>
         </TopBar>
         <main className="page">
-          <StickingExercise key={sticking.id} sticking={sticking} />
+          <StickingExercise key={bench.wb.id} wb={bench.wb} />
         </main>
       </>
     );

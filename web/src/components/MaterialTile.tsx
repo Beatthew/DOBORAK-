@@ -10,6 +10,8 @@ import { RHYTHM_SCALE_PATH, RHYTHM_SCALE_REF } from '../data/rhythmScale';
 import { useI18n } from '../i18n';
 import { KIND_LABEL, openFile, type Material } from '../lib/supabase';
 import { MaterialCard } from './MaterialCard';
+import { WorkbenchTile } from './StickingExercise';
+import { workbenchOf } from '../data/stickings';
 
 interface Props {
   m: Material;
@@ -34,6 +36,8 @@ export function MaterialTile({ m, tone, back, fresh }: Props) {
   const perms = m.ref === KICK_PERMS_REF;
   const split = m.ref === VOICE_SPLIT_REF;
   const scale = m.ref === RHYTHM_SCALE_REF;
+  const bench = m.kind === 'library' ? workbenchOf(m.ref) : undefined;
+  if (bench) return <WorkbenchTile wb={bench.wb} sticking={bench.sticking} title={m.title} back={back} badge={fresh && <span className="new-badge">{pick('Új', 'New')}</span>} />;
   if (!strokes && !quiz && !perms && !split && !scale && (targets !== 1 || m.bars?.length)) return <MaterialCard m={m} fresh={fresh} />;
 
   const cls = `lesson-card tone-${tone}`;

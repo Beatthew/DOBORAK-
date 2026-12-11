@@ -6688,6 +6688,18 @@ body.se-resizing * {
 }
 
 /* Ritmuskép kvíz: elöl a kotta, hátul a kimondás negyedenként */
+.rhythm-scatter {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  margin: auto auto 0;
+  overflow: visible;
+}
+
+.flip-name.rhythm-name {
+  padding-top: 22px;
+}
+
 .rhythm-score {
   display: flex;
   align-items: center;
@@ -6731,4 +6743,225 @@ body.se-resizing * {
 
 .rhythm-count .on {
   font-weight: 900;
+}
+
+/* ---------- Tananyag-választó a diáknak kiadáshoz ---------- */
+
+.picker {
+  width: min(980px, 100%);
+  max-width: 100%;
+  height: min(92dvh, 100%);
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.picker[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.picker::backdrop {
+  background: rgba(0, 8, 7, 0.7);
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: var(--line) solid var(--track);
+}
+
+.picker-head h2 {
+  flex: 1;
+  margin: 0;
+  font-stretch: 78%;
+  font-weight: 900;
+  font-size: 28px;
+  text-transform: uppercase;
+}
+
+.picker-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.picker-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.picker-foot {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: var(--line) solid var(--track);
+}
+
+/* kiadott kézrend: ugyanaz a csempe, mint a tananyagban, alatta (tanárnál) a törlés */
+.sticking-mat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sticking-mat .item-tile {
+  height: 230px;
+}
+
+.sticking-box {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 76px;
+}
+
+.sticking-box-hands {
+  font-stretch: 78%;
+  font-weight: 900;
+  font-size: 28px;
+  letter-spacing: 0.04em;
+}
+
+.sticking-box-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (min-width: 760px) {
+  .sticking-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* kiadott tétel a tanár nézetében: egyforma csempe, kattintásra megnyílik, jobb felül kis kuka */
+.assigned {
+  position: relative;
+}
+
+.assigned .assigned-tile {
+  width: 100%;
+  height: 210px;
+  overflow: hidden;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assigned-tile .item-tile-title {
+  padding-right: 36px;
+  font-size: 28px;
+}
+
+.assigned-meta {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.assigned-tile .sticking-cover {
+  font-size: 52px;
+}
+
+.assigned-tile .sticking-cover.long {
+  font-size: 34px;
+}
+
+.assigned-tile .gear-art,
+.assigned-tile .rhythm-scatter {
+  flex: 1 1 0;
+  min-height: 0;
+  margin-top: auto;
+}
+
+.assigned-trash {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 8, 7, 0.08);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.assigned:has(.tone-1) .assigned-trash {
+  background: rgba(252, 247, 255, 0.14);
+  color: var(--paper);
+}
+
+.assigned-trash:hover {
+  background: var(--ink);
+  color: var(--mint);
+}
+
+/* kottás gyakorlat: középen a kotta, a metronóm a saját menüpontjában */
+.sticking-score {
+  align-items: center;
+  padding: 28px 18px 22px;
+}
+
+.sticking-score .score {
+  width: 100%;
+  max-width: 560px;
+}
+
+.manip-bar button {
+  position: relative;
+}
+
+.metro-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--mint);
+  vertical-align: middle;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.metro-panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: var(--line) solid var(--track);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.metro-panel .play-btn {
+  width: 52px;
+  height: 52px;
+  background: var(--ink);
+  color: var(--mint);
+}
+
+.metro-panel .slider.tempo b {
+  color: var(--ink);
+}
+
+.metro-panel .slider.tempo input {
+  accent-color: var(--ink);
 }

@@ -6,7 +6,9 @@ import { TopBar } from '../components/TopBar';
 import { GEAR_REF } from '../data/gear';
 import { QUIZ_CATEGORY } from '../data/quizzes';
 import { StickingCover } from '../components/StickingExercise';
-import { findSticking } from '../data/stickings';
+import { workbenchOf } from '../data/stickings';
+import { RhythmScatter } from '../components/RhythmQuiz';
+import { RHYTHM_QUIZ_REF } from '../data/rhythmCards';
 import { subdivisionOf, SUBDIVISIONS, toBeats, useLibrary, type Subdivision } from '../data/library';
 import { useI18n } from '../i18n';
 import { SongsHub } from './SongsHub';
@@ -61,8 +63,10 @@ export function LibraryCategory() {
               {item.subtitle && <span className="item-tile-sub">{text(item.subtitle)}</span>}
               {`${item.category}/${item.id}` === GEAR_REF ? (
                 <KitArt />
-              ) : findSticking(item.category, item.id) ? (
-                <StickingCover hands={findSticking(item.category, item.id)!.hands} />
+              ) : `${item.category}/${item.id}` === RHYTHM_QUIZ_REF ? (
+                <RhythmScatter />
+              ) : workbenchOf(`${item.category}/${item.id}`) ? (
+                <StickingCover hands={workbenchOf(`${item.category}/${item.id}`)!.wb.cover} />
               ) : item.bars.length ? (
                 <Score bars={[toBeats(item.bars[0])]} />
               ) : (

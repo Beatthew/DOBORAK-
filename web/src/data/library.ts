@@ -4,7 +4,7 @@ import type { ClipRef } from '../songs/clips';
 import type { Beats } from '../songs/types';
 import type { Fill, Groove } from '../types';
 import { fills, grooves } from './lessons';
-import { STICKINGS, STICKINGS_CATEGORY, stickingBar } from './stickings';
+import { STICKINGS, stickingBar, WORKBENCHES } from './stickings';
 import { VOICE_SPLIT_GROOVE, VOICE_SPLIT_SONG } from './voiceSplit';
 
 /* A tananyag: bővíthető kategóriák, bennük tételek. A beépített kategóriák és az eddig tanított groove-ok / fillek
@@ -45,6 +45,7 @@ export const CATEGORIES: Category[] = [
   { id: 'kvizek', name: 'Kvízek' },
   { id: 'rudimentek', name: 'Rudimentek' },
   { id: 'kezrendek', name: 'Kézrendek / Stickings' },
+  { id: 'drop-method', name: 'DROP method' },
   { id: 'grooveok', name: 'Groove-ok' },
   { id: 'dalok', name: 'Dalok' },
   { id: 'fillek', name: 'Fillek' },
@@ -108,14 +109,14 @@ const TAUGHT: LibraryItem[] = [
     file_name: null,
     builtin: true,
   })),
-  // az alap kézrendek: a teljes anyag (hangsúly-variációk stb.) a components/StickingExercise.tsx-ben van
-  ...STICKINGS.map((s) => ({
-    id: s.id,
-    category: STICKINGS_CATEGORY,
-    title: s.title,
-    subtitle: s.subtitle,
+  // a kottás gyakorlatok (Kézrendek, DROP method): a teljes anyag a components/StickingExercise.tsx-ben van
+  ...WORKBENCHES.map((w) => ({
+    id: w.id,
+    category: w.category,
+    title: w.title,
+    subtitle: w.subtitle,
     bpm: 70,
-    bars: [stickingBar(s)],
+    bars: [stickingBar(STICKINGS[0])],
     note: '',
     image_path: null,
     file_name: null,
@@ -203,10 +204,10 @@ const TAUGHT: LibraryItem[] = [
   {
     id: 'ritmuskep-kviz',
     category: 'kvizek',
-    title: 'Ritmuskép kvíz',
+    title: 'Ritmus mondókák',
     subtitle: 'Negyedek, nyolcadok, tizenhatodok kimondva',
     bpm: 90,
-    // csak a tile előnézete: a teljes anyag a components/RhythmQuiz.tsx-ben van
+    // a borítója szabadon szórt ritmusképek (RhythmScatter); a teljes anyag a components/RhythmQuiz.tsx-ben van
     bars: [{ beats: ['s', 's s', 's s s s', 's'] }],
     note: '',
     image_path: null,

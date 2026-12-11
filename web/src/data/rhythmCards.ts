@@ -1,4 +1,4 @@
-/* A Ritmuskép kvíz: egy ütem negyed, nyolcad és tizenhatod értékkel, és hogyan mondjuk ki magyarul és angolul.
+/* A Ritmus mondókák (régi nevén Ritmuskép kvíz; a hivatkozás maradt): egy ütem negyed, nyolcad és tizenhatod értékkel, és hogyan mondjuk ki magyarul és angolul.
    A szótagok negyedenként vannak: az első szótag a negyedre esik. */
 
 export const RHYTHM_QUIZ_REF = 'kvizek/ritmuskep-kviz';

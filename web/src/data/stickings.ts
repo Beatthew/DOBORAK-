@@ -1,7 +1,8 @@
 import type { ScoreBar } from './library';
 
-/* Kézrendek / Stickings: az alap kézrendek, és a manipulációk, amikkel egy kézrendből gyakorlat lesz
-   (hangsúlyok, felosztás, hangszerelés, frazeálás, time feel). Egyelőre a hangsúlyok vannak kidolgozva. */
+/* Kézrendek és DROP method: kottás gyakorlatok, ahol a kotta alatti menükkel manipulálod az alapot.
+   Kézrendek: az öt alap kézrend + hangsúlyok. DROP method: hangsúlyok, displacement, subdivision, orchestration,
+   time feel (egyelőre a hangsúlyok vannak kidolgozva). */
 
 export const STICKINGS_CATEGORY = 'kezrendek';
 
@@ -21,8 +22,75 @@ export const STICKINGS: Sticking[] = [
   { id: 'paradiddle', title: 'Paradiddle', subtitle: 'Jobb kéz kezd', hands: 'RLRRLRLL' },
 ];
 
-export const findSticking = (category: string, id: string) =>
-  category === STICKINGS_CATEGORY ? STICKINGS.find((s) => s.id === id) : undefined;
+export const findSticking = (id: string) => STICKINGS.find((s) => s.id === id);
+
+/** Egy menüpont a kotta alatt: stickings és accents ki van dolgozva, a többi egyelőre helyfoglaló. */
+export interface ToolTab {
+  id: string;
+  title: string;
+  sub: string;
+  ready: boolean;
+}
+
+/** Egy kottás gyakorlat, ahol a kotta alatti menükkel manipulálod az alapot (kézrend, hangsúlyok, ...). */
+export interface Workbench {
+  id: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  /** a diák is eléri (a tananyag oldalait nem) */
+  path: string;
+  /** a csempe borítója nagy betűkkel */
+  cover: string;
+  tabs: ToolTab[];
+}
+
+const STICKINGS_TAB: ToolTab = { id: 'stickings', title: 'stickings', sub: 'Az öt alap kézrend', ready: true };
+const ACCENTS_TAB: ToolTab = { id: 'accents', title: 'accents', sub: 'Dinamika és hangsúlyok', ready: true };
+
+/** A DROP method menüi (Mark Guiliana nyomán); egyelőre csak a hangsúlyok vannak kidolgozva. */
+export const DROP_TABS: ToolTab[] = [
+  ACCENTS_TAB,
+  { id: 'displacement', title: 'displacement', sub: 'Elforgatott ritmusok', ready: false },
+  { id: 'subdivision', title: 'subdivision', sub: 'Felosztás', ready: false },
+  { id: 'orchestration', title: 'orchestration', sub: 'Hihat / pergő / lábdob / ride / tamok', ready: false },
+  { id: 'time-feel', title: 'time feel', sub: 'Mikrotiming: swing / samba', ready: false },
+];
+
+export const STICKINGS_WORKBENCH: Workbench = {
+  id: 'kezrendek',
+  category: STICKINGS_CATEGORY,
+  title: 'Alap kézrendek',
+  subtitle: 'Az öt alap kézrend és a hangsúlyok',
+  path: '/anyag/kezrendek',
+  cover: 'RLRL',
+  tabs: [STICKINGS_TAB, ACCENTS_TAB],
+};
+
+export const DROP_CATEGORY = 'drop-method';
+export const DROP_WORKBENCH: Workbench = {
+  id: 'drop-method',
+  category: DROP_CATEGORY,
+  title: 'DROP method',
+  subtitle: 'Dynamics · Rate · Orchestration · Phrasing',
+  path: '/anyag/drop-method',
+  cover: 'DROP',
+  tabs: DROP_TABS,
+};
+
+export const WORKBENCHES = [STICKINGS_WORKBENCH, DROP_WORKBENCH];
+
+/** Egy tananyag-hivatkozásból (kategória/tétel) a gyakorlat; a régi, külön kiadott kézrendek (kezrendek/single-r)
+ *  a Kézrendek gyakorlatot nyitják, azzal a kézrenddel kiválasztva. */
+export function workbenchOf(ref: string | null | undefined): { wb: Workbench; sticking?: Sticking } | undefined {
+  const [cat = '', id = ''] = (ref ?? '').split('/');
+  const wb = WORKBENCHES.find((w) => w.category === cat && w.id === id);
+  if (wb) return { wb };
+  const sticking = cat === STICKINGS_CATEGORY ? findSticking(id) : undefined;
+  return sticking ? { wb: STICKINGS_WORKBENCH, sticking } : undefined;
+}
+
+export const workbenchPath = (wb: Workbench, sticking?: Sticking) => (sticking ? `${wb.path}/${sticking.id}` : wb.path);
 
 /** Egy hangsúly-variáció: a négy tizenhatodos csoport mely hangjai hangsúlyosak (0–3).
  *  A nyolchangos kézrendnél (paradiddle) mindkét csoportra ugyanez kerül. */
@@ -51,12 +119,3 @@ export function stickingBar(s: Sticking, v: AccentVariation | null = null): Scor
   }
   return { beats, hands };
 }
-
-/** A manipulációk szűrősora (Mark Guiliana DROP módszere nyomán); egyelőre csak a hangsúlyok vannak kidolgozva. */
-export const MANIPULATIONS: { id: string; title: string; sub: string; ready: boolean }[] = [
-  { id: 'accents', title: 'accents', sub: 'Dinamika és hangsúlyok', ready: true },
-  { id: 'displacement', title: 'displacement', sub: 'Elforgatott ritmusok', ready: false },
-  { id: 'subdivision', title: 'subdivision', sub: 'Felosztás', ready: false },
-  { id: 'orchestration', title: 'orchestration', sub: 'Hihat / pergő / lábdob / ride / tamok', ready: false },
-  { id: 'time-feel', title: 'time feel', sub: 'Mikrotiming: swing / samba', ready: false },
-];

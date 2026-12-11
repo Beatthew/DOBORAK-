@@ -92,7 +92,7 @@ export function ScorePlayer({ id, bars, bpm, onBpm, min, max, restartOnChange, f
 
   const cur = follow && playing && step > 0 ? Math.floor((step - 1) / STEPS_PER_BAR) % bars.length : 0;
   const shown = useMemo(() => (follow ? [bars[cur]] : bars), [follow, bars, cur]);
-  const shownStep = !playing ? 0 : follow && step > 0 ? step - cur * STEPS_PER_BAR : step;
+  const shownStep = !playing || metronomeOnly ? 0 : follow && step > 0 ? step - cur * STEPS_PER_BAR : step;
 
   return (
     <section className="score-card">

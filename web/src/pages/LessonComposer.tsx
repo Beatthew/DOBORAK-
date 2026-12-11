@@ -6,36 +6,17 @@ import { Score, ScorePlayer } from '../components/Score';
 import { Sortable } from '../components/Sortable';
 import { TopBar } from '../components/TopBar';
 import { exerciseList, findExercise, songPath } from '../data/catalog';
-import { subdivisionOf, SUBDIVISIONS, toBeats, useLibrary, type ScoreBar, type Subdivision } from '../data/library';
+import { subdivisionOf, SUBDIVISIONS, toBeats, useLibrary, type Subdivision } from '../data/library';
 import { useI18n } from '../i18n';
 import { inLessonOrder, KIND_LABEL, supabase, type LessonRow, type Material, type Profile } from '../lib/supabase';
 import { findSong, playable, useSongs, type SongRow } from '../songs/store';
-import { findClip, type ClipRef } from '../songs/clips';
+import { findClip } from '../songs/clips';
+import { libraryEntry, materialRow, READY_LESSONS, readyEntries, songEntry, type PickEntry } from '../data/pick';
 
-const READY_LESSONS = 'kesz-orak';
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Egy tétel az órán: a tananyagból most választott, vagy a már elmentett anyag (materialId). */
-interface Entry {
-  key: string;
-  kind: Material['kind'];
-  ref: string | null;
-  title: string;
-  sub: string;
-  bars?: ScoreBar[];
-  bpm?: number;
-  bpmMin?: number | null;
-  bpmMax?: number | null;
-  /** A tananyag eredeti képe: mentéskor a diák mappájába másolódik, hogy a diák is megnyithassa. */
-  image?: string | null;
-  clip?: ClipRef | null;
-  fileName?: string | null;
-  materialId?: string;
-  position?: number | null;
-  filePath?: string | null;
-  /** A régi, az óra sorába írt dobóra-hivatkozás. */
-  doborak?: boolean;
-}
+type Entry = PickEntry;
 
 interface Draft {
   date: string;
@@ -175,27 +156,9 @@ export function LessonComposer() {
     const added = ordered.filter((e) => !e.materialId);
     const rows = [];
     for (const e of added) {
-      let filePath: string | null = null;
-      if (e.image) {
-        filePath = `${id}/${Date.now()}-${e.image.split('/').pop()}`;
-        const copy = await supabase.storage.from('materials').copy(e.image, filePath);
-        if (copy.error) return fail(`${pick('A kottakép másolása nem sikerült', 'Copying the sheet image failed')}: ${copy.error.message}`);
-      }
-      rows.push({
-        student_id: id,
-        lesson_id: savedId,
-        kind: e.kind,
-        title: e.title,
-        ref: e.ref,
-        note: e.kind === 'library' ? e.sub : '',
-        bars: e.bars ?? null,
-        bpm: e.bpm ?? null,
-        ...(e.bpmMin || e.bpmMax ? { bpm_min: e.bpmMin ?? null, bpm_max: e.bpmMax ?? null } : {}),
-        ...(e.clip ? { clip: e.clip } : {}),
-        position: ordered.indexOf(e),
-        file_path: filePath,
-        file_name: filePath ? e.fileName ?? null : null,
-      });
+      const row = await materialRow(e, id, { lesson_id: savedId, position: ordered.indexOf(e) });
+      if (typeof row === 'string') return fail(`${pick('A kottakép másolása nem sikerült', 'Copying the sheet image failed')}: ${row}`);
+      rows.push(row);
     }
     if (rows.length) {
       const { error } = await supabase.from('materials').insert(rows);
@@ -411,30 +374,13 @@ function Browser({ cat, name, heading, base, picked, onToggle, onOpen }: Browser
 
   const library = items.filter((i) => i.category === cat);
   const shown = filter ? library.filter((i) => subdivisionOf(i.bars) === filter) : library;
-  const entries: (Entry & { preview?: ScoreBar })[] =
+  const entries: Entry[] =
     cat === 'dalok'
-      ? [
-          ...songs.map((s) => ({ key: `song:${s.id}`, kind: 'song' as const, ref: s.id, title: s.title, sub: s.artist })),
-          // a dalokhoz tartozó gyakorlatok (pl. szólambontás): tananyag-tételként kerülnek az órába
-          ...library.map((i) => ({ key: `library:${i.category}/${i.id}`, kind: 'library' as const, ref: `${i.category}/${i.id}`, title: i.title, sub: i.subtitle, bars: i.bars, bpm: i.bpm, preview: i.bars[0] })),
-        ]
+      ? // a dalokhoz tartozó gyakorlatok (pl. szólambontás): tananyag-tételként kerülnek az órába
+        [...songs.map(songEntry), ...library.map(libraryEntry)]
       : cat === READY_LESSONS
-        ? exerciseList.map((x) => ({ key: `exercise:${x.ref}`, kind: 'exercise', ref: x.ref, title: x.title, sub: `${x.bpm} BPM` }))
-        : shown.map((i) => ({
-            key: `library:${i.category}/${i.id}`,
-            kind: 'library',
-            ref: `${i.category}/${i.id}`,
-            title: i.title,
-            sub: i.subtitle,
-            bars: i.bars,
-            bpm: i.bpm,
-            bpmMin: i.bpm_min ?? null,
-            bpmMax: i.bpm_max ?? null,
-            image: i.image_path,
-            clip: i.clip ?? null,
-            fileName: i.file_name,
-            preview: i.bars[0],
-          }));
+        ? readyEntries()
+        : shown.map(libraryEntry);
   const title = cat === READY_LESSONS ? pick('Kész órák', 'Ready-made lessons') : text(categories.find((c) => c.id === cat)?.name ?? 'Tananyag');
   const kinds = new Set(library.map((i) => subdivisionOf(i.bars)));
   const offered = SUBDIVISIONS.filter(([s]) => s !== 'triolas' || kinds.has(s));

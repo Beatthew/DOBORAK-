@@ -17,6 +17,10 @@ type Tab = 'lessons' | 'songs' | 'exercises';
 const TABS: [Tab, string, string][] = [['lessons', 'Óráim', 'My lessons'], ['songs', 'Dalok', 'Songs'], ['exercises', 'Gyakorlatok', 'Exercises']];
 
 /** A diák kezdőlapja: a neki kiadott órák, dalok és gyakorlatok, fülekre szűrve. */
+/** Melyik fülön látszik egy kiadott anyag: Dalok = dalok; Gyakorlatok = a nem órához kötött gyakorlatok és tananyag-tételek. */
+export const inTab = (m: Material, t: string) =>
+  t === 'songs' ? m.kind === 'song' : t === 'exercises' ? (m.kind === 'exercise' || m.kind === 'library') && !m.lesson_id : false;
+
 export function StudentHome() {
   const { profile, signOut } = useAuth();
   const { pick } = useI18n();
@@ -43,13 +47,13 @@ export function StudentHome() {
     setTab(t);
     sessionStorage.setItem('tab', t);
   };
-  // ami egy órához van csatolva, az az óra alatt látszik; a Gyakorlatok fülön csak a külön kiadott gyakorlatok
-  const of = (kind: Material['kind']) => materials.filter((m) => m.kind === kind && (kind !== 'exercise' || !m.lesson_id));
-  const kindOf = (t: Tab) => (t === 'songs' ? 'song' : 'exercise');
+  // ami egy órához van csatolva, az az óra alatt látszik; a Gyakorlatok fülön a külön kiadott gyakorlatok és tananyag-tételek
+  const of = (t: Tab) => materials.filter((m) => inTab(m, t));
+  const kindOf = (t: Tab) => t;
   // fülenként a még nem látott anyagok száma (a fül jelzése)
   const unseen = useMemo(() => {
-    const count = (k: Material['kind']) => materials.filter((m) => m.kind === k && (k !== 'exercise' || !m.lesson_id) && !m.seen_at).length;
-    return { lessons: 0, songs: count('song'), exercises: count('exercise') } as Record<Tab, number>;
+    const count = (t: Tab) => materials.filter((m) => inTab(m, t) && !m.seen_at).length;
+    return { lessons: 0, songs: count('songs'), exercises: count('exercises') } as Record<Tab, number>;
   }, [materials]);
 
   // a megnyitott fül anyagai látottak lesznek (a jelzés eltűnik a fülről, a kártyán ezen a látogatáson még ott marad)
@@ -223,8 +227,8 @@ export function LessonsList({ lessons, materials, onDelete, onEdit, back, ascend
       {loose.length > 0 && (
         <section className="lesson-group">
           <h2 className="group-title">{pick('Egyéb órai anyagok', 'Other lesson materials')}</h2>
-          {loose.map((m) => (
-            <MaterialCard key={m.id} m={m} onDelete={onDelete && (() => onDelete(m))} />
+          {loose.map((m, i) => (
+            <MaterialCard key={m.id} m={m} tone={i} onDelete={onDelete && (() => onDelete(m))} />
           ))}
         </section>
       )}

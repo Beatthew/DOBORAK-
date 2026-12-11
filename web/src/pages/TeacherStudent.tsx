@@ -1,15 +1,15 @@
 import { askConfirm, notify } from '../components/AppDialog';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { MaterialCard } from '../components/MaterialCard';
 import { StudentNotes } from '../components/StudentNotes';
 import { TopBar } from '../components/TopBar';
 import { TuitionTracker } from '../components/TuitionTracker';
-import { exerciseList } from '../data/catalog';
-import { playable, useSongs } from '../songs/store';
+import { LibraryPicker } from '../components/LibraryPicker';
+import { materialRow, type PickEntry } from '../data/pick';
 import { useI18n } from '../i18n';
 import { KIND_LABEL, supabase, type Kind, type LessonRow, type Material, type Profile } from '../lib/supabase';
-import { LessonsList } from './StudentHome';
+import { inTab, LessonsList } from './StudentHome';
 
 type Tab = 'lessons' | 'songs' | 'exercises' | 'finance';
 const TABS: [Tab, string, string][] = [
@@ -28,6 +28,7 @@ export function TeacherStudent() {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [tab, setTab] = useState<Tab>('lessons');
   const [form, setForm] = useState<'material' | null>(null);
+  const [picker, setPicker] = useState<'songs' | 'library' | null>(null);
   const nav = useNavigate();
 
   const load = useCallback(async () => {
@@ -56,8 +57,29 @@ export function TeacherStudent() {
     setForm(null);
     void load();
   };
-  // ami egy órához van csatolva, az az óra alatt látszik; a Gyakorlatok fülön csak a külön kiadott gyakorlatok
-  const listed = materials.filter((m) => (tab === 'songs' ? m.kind === 'song' : m.kind === 'exercise' && !m.lesson_id));
+  // a választóban kipipált tételek OK-ra rögtön kiadva (órához nem kötve: a Dalok / Gyakorlatok fülön látszanak)
+  const saving = useRef(false);
+  const assign = async (list: PickEntry[]) => {
+    if (!supabase || saving.current) return;
+    saving.current = true;
+    const fail = (msg: string) => {
+      saving.current = false;
+      notify(msg);
+    };
+    const rows: Record<string, unknown>[] = [];
+    for (const p of list) {
+      const row = await materialRow(p, id, { lesson_id: null });
+      if (typeof row === 'string') return fail(`${pick('A kottakép másolása nem sikerült', 'Copying the sheet image failed')}: ${row}`);
+      rows.push(row);
+    }
+    const { error } = await supabase.from('materials').insert(rows);
+    if (error) return fail(error.message);
+    saving.current = false;
+    setPicker(null);
+    void load();
+  };
+  // ami egy órához van csatolva, az az óra alatt látszik; a Gyakorlatok fülön a külön kiadott gyakorlatok és tananyag-tételek
+  const listed = materials.filter((m) => inTab(m, tab));
 
   return (
     <>
@@ -80,7 +102,7 @@ export function TeacherStudent() {
               <MaterialForm
                 studentId={id}
                 lessons={lessons}
-                initialKind={tab === 'songs' ? 'song' : tab === 'exercises' ? 'exercise' : 'material'}
+                kind={tab === 'exercises' ? 'exercise' : 'material'}
                 onDone={done}
               />
             )}
@@ -102,16 +124,24 @@ export function TeacherStudent() {
               </>
             ) : listed.length ? (
               <div className="grid">
-                {listed.map((m) => (
-                  <MaterialCard key={m.id} m={m} onDelete={() => void del(m)} />
+                {listed.map((m, i) => (
+                  <MaterialCard key={m.id} m={m} tone={i} onDelete={() => void del(m)} />
                 ))}
               </div>
             ) : (
               <p className="muted">{pick('Még nincs kiadva semmi.', 'Nothing assigned yet.')}</p>
             )}
-            <button className="btn ghost big" onClick={() => setForm(form ? null : 'material')}>
-              {pick('+ Fájl vagy link kiadása', '+ Assign a file or link')}
-            </button>
+            {tab !== 'lessons' && (
+              <button className="btn primary big" onClick={() => setPicker(tab === 'songs' ? 'songs' : 'library')}>
+                {tab === 'songs' ? pick('+ Dal kiadása', '+ Assign a song') : pick('+ Gyakorlat kiadása', '+ Assign an exercise')}
+              </button>
+            )}
+            {tab !== 'songs' && (
+              <button className="btn ghost big" onClick={() => setForm(form ? null : 'material')}>
+                {tab === 'exercises' ? pick('+ Saját fájl vagy link', '+ Own file or link') : pick('+ Fájl vagy link kiadása', '+ Assign a file or link')}
+              </button>
+            )}
+            {picker && <LibraryPicker mode={picker} initial={[]} onCancel={() => setPicker(null)} onDone={(list) => void assign(list)} />}
           </>
         )}
       </main>
@@ -152,17 +182,16 @@ function StudentEmail({ student, onSaved }: { student: Profile; onSaved: () => v
 interface MaterialFormProps {
   studentId: string;
   lessons: LessonRow[];
-  initialKind: Kind;
+  /** material: órai anyag; exercise: saját gyakorlat fájlként / linkként */
+  kind: Kind;
   onDone: () => void;
 }
 
-function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormProps) {
-  const songList = playable(useSongs());
+/** Saját fájl, link vagy jegyzet kiadása (a tananyagból választás a LibraryPicker, ez csak a feltöltéshez kell). */
+function MaterialForm({ studentId, lessons, kind, onDone }: MaterialFormProps) {
   const { pick, text, locale } = useI18n();
-  const [kind, setKind] = useState<Kind>(initialKind);
   const [title, setTitle] = useState('');
-  const [ref, setRef] = useState('');
-  const [lessonId, setLessonId] = useState(lessons[0]?.id ?? '');
+  const [lessonId, setLessonId] = useState(kind === 'exercise' ? '' : lessons[0]?.id ?? '');
   const [link, setLink] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -171,8 +200,7 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
-    if (kind === 'song' && !ref) return void notify(pick('Válassz dalt.', 'Choose a song.'));
-    if (kind !== 'song' && !ref && !file && !link.trim() && !note.trim() && !title.trim())
+    if (!file && !link.trim() && !note.trim() && !title.trim())
       return void notify(pick('Adj meg legalább egy fájlt, linket vagy jegyzetet.', 'Add at least a file, a link or a note.'));
     setBusy(true);
     let filePath: string | null = null;
@@ -191,7 +219,7 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
       lesson_id: lessonId || null,
       kind,
       title: title.trim(),
-      ref: ref || null,
+      ref: null,
       file_path: filePath,
       file_name: file?.name ?? null,
       link_url: link.trim() || null,
@@ -204,51 +232,9 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
 
   return (
     <form className="form card" onSubmit={submit}>
-      <div className="seg">
-        {(['material', 'song', 'exercise'] as Kind[]).map((k) => (
-          <button
-            type="button"
-            key={k}
-            className={k === kind ? 'on' : ''}
-            onClick={() => {
-              setKind(k);
-              setRef('');
-            }}
-          >
-            {text(KIND_LABEL[k])}
-          </button>
-        ))}
-      </div>
-      {kind === 'song' && (
-        <label>
-          {pick('Dal', 'Song')}
-          <select required value={ref} onChange={(e) => setRef(e.target.value)}>
-            <option value="">{pick('– válassz –', '– choose –')}</option>
-            {songList.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-                {s.artist ? ` – ${s.artist}` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {kind === 'exercise' && (
-        <label>
-          {pick('Kész óra (vagy saját gyakorlat fájlként lent)', 'Ready-made lesson (or your own exercise as a file below)')}
-          <select value={ref} onChange={(e) => setRef(e.target.value)}>
-            <option value="">{pick('– nincs, saját fájl / jegyzet –', '– none, own file / note –')}</option>
-            {exerciseList.map((x) => (
-              <option key={x.ref} value={x.ref}>
-                {text(x.title)}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <label>
-        {pick('Cím', 'Title')}{kind === 'song' ? pick(' (nem kötelező)', ' (optional)') : ''}
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'material' ? pick('pl. Órai kotta, házi feladat', 'e.g. Lesson sheet, homework') : ''} />
+        {pick('Cím', 'Title')}
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={pick('pl. Órai kotta, házi feladat', 'e.g. Lesson sheet, homework')} />
       </label>
       <label>
         {pick('Melyik órához', 'For which lesson')}
@@ -261,12 +247,10 @@ function MaterialForm({ studentId, lessons, initialKind, onDone }: MaterialFormP
           ))}
         </select>
       </label>
-      {kind !== 'song' && (
-        <label>
-          {pick('Fájl (kotta, hang, videó…)', 'File (sheet, audio, video…)')}
-          <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
-      )}
+      <label>
+        {pick('Fájl (kotta, hang, videó…)', 'File (sheet, audio, video…)')}
+        <input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+      </label>
       <label>
         {pick('Link (pl. YouTube)', 'Link (e.g. YouTube)')}
         <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" />
