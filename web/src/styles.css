@@ -2613,9 +2613,9 @@ label.form textarea.code {
   }
 }
 
-/* ---------- Gear kvíz ---------- */
+/* ---------- Kvízek: flip cardok (Gear, Ritmuskép) ---------- */
 
-.gear-quiz {
+.quiz {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2624,19 +2624,19 @@ label.form textarea.code {
   margin: 0 auto;
 }
 
-.gear-head {
+.quiz-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 20px;
 }
 
-.gear-stage {
+.quiz-stage {
   perspective: 1400px;
   touch-action: pan-y;
 }
 
-.gear-card {
+.flip-card {
   display: block;
   width: 100%;
   padding: 0;
@@ -2646,27 +2646,27 @@ label.form textarea.code {
   font: inherit;
   text-align: center;
   cursor: pointer;
-  animation: gear-in 0.25s ease-out;
+  animation: flip-in 0.25s ease-out;
 }
 
-@keyframes gear-in {
+@keyframes flip-in {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
 }
 
-.gear-flip {
+.flip-inner {
   display: grid;
   transform-style: preserve-3d;
   transition: transform 0.55s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
-.gear-card.flipped .gear-flip {
+.flip-card.flipped .flip-inner {
   transform: rotateY(180deg);
 }
 
-.gear-face {
+.flip-face {
   grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
@@ -2679,23 +2679,23 @@ label.form textarea.code {
   -webkit-backface-visibility: hidden;
 }
 
-.gear-face.back {
+.flip-face.back {
   align-items: center;
   padding-bottom: 20px;
   transform: rotateY(180deg);
 }
 
-.gear-face.front .gear-art {
+.flip-face.front .gear-art {
   aspect-ratio: 4 / 3;
 }
 
-.gear-face.back .gear-art {
+.flip-face.back .gear-art {
   flex: 1 1 0;
   min-height: 0;
   width: 100%;
 }
 
-.gear-prompt {
+.flip-prompt {
   padding: 0 16px 16px;
   font-size: 17px;
   font-weight: 800;
@@ -2703,11 +2703,11 @@ label.form textarea.code {
   transition: opacity 0.3s;
 }
 
-.gear-prompt.on {
+.flip-prompt.on {
   opacity: 1;
 }
 
-.gear-name {
+.flip-name {
   padding: 8px 12px 0;
   font-stretch: 78%;
   font-weight: 900;
@@ -2716,13 +2716,13 @@ label.form textarea.code {
   text-transform: uppercase;
 }
 
-.gear-other {
+.flip-other {
   margin-top: 6px;
   font-size: 17px;
   font-weight: 700;
 }
 
-.gear-nav {
+.quiz-nav {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
@@ -2778,10 +2778,10 @@ label.form textarea.code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gear-card {
+  .flip-card {
     animation: none;
   }
-  .gear-flip,
+  .flip-inner,
   .gear-part {
     transition: none;
   }
@@ -3744,6 +3744,127 @@ label.form textarea.code {
   .perm-list {
     grid-template-columns: repeat(5, minmax(0, 1fr));
   }
+}
+
+/* ---------- Kézrendek / Stickings ---------- */
+
+.sticking-cover {
+  display: flex;
+  margin-top: auto;
+  font-stretch: 78%;
+  font-weight: 900;
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+
+.sticking-cover.long {
+  font-size: 38px;
+}
+
+.sticking-cover .gap,
+.accent-sticking .gap {
+  margin-left: 0.35em;
+}
+
+.sticking-ex {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.manip-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.manip-bar button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: var(--line) solid var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.manip-bar button.on {
+  background: var(--ink);
+  color: var(--mint);
+}
+
+.accent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+@media (min-width: 760px) {
+  .accent-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.accent-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 66px;
+  padding: 8px 14px;
+  border: var(--line) solid var(--track);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.accent-box:hover {
+  border-color: var(--ink);
+}
+
+.accent-box.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--mint);
+}
+
+.accent-letter {
+  position: absolute;
+  top: -10px;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.accent-marks {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 130px;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.accent-marks span {
+  width: 1em;
+  text-align: center;
 }
 
 /* ---------- Szólambontás (dalhoz tartozó gyakorlat) ---------- */
@@ -6564,4 +6685,50 @@ body.se-resizing * {
 
 .se-bar.grp.now {
   box-shadow: inset 0 -4px 0 var(--mint);
+}
+
+/* Ritmuskép kvíz: elöl a kotta, hátul a kimondás negyedenként */
+.rhythm-score {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 2.2;
+  padding: 16px 14px 0;
+}
+
+.rhythm-score .score {
+  width: 100%;
+}
+
+.rhythm-score.small {
+  aspect-ratio: auto;
+  padding: 16px 14px 6px;
+}
+
+.rhythm-count {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  padding: 0 14px 12px;
+  font-size: clamp(14px, 4vw, 20px);
+  font-weight: 600;
+}
+
+.rhythm-count > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  flex-wrap: nowrap;
+  white-space: pre;
+}
+
+/* tizenhatodnál a négy hosszú szó két sorba kerül, hogy egyik se törjön el */
+.rhythm-count.dense {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 6px;
+}
+
+.rhythm-count .on {
+  font-weight: 900;
 }

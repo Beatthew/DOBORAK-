@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { cameraBox, GEAR_PIECES, KIT_CAMERA, type GearCamera, type GearId } from '../data/gear';
 import { useI18n } from '../i18n';
+import { FlipCard, FlipDeck } from './FlipDeck';
 
 /* A szett a dobos felől, kissé felülről nézve: balra a lábcin és a pergő, jobbra az alsó tam és a ride, középen a lábdob a pedállal.
    Minden test tömör (a háttér színével), így a hátrébb lévő vonalakat takarja. */
@@ -183,16 +184,13 @@ const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 function GearCard({ index, replay }: { index: number; replay: number }) {
   const { pick } = useI18n();
   const piece = GEAR_PIECES[index];
-  const [flipped, setFlipped] = useState(false);
   const [lit, setLit] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const art = useRef<SVGSVGElement>(null);
-  const swipe = useRef<number | null>(null);
 
   useEffect(() => {
     const svg = art.current;
     if (!svg) return;
-    setFlipped(false);
     const from = cameraBox(KIT_CAMERA);
     const to = cameraBox(piece.camera);
     const put = (box: number[]) => svg.setAttribute('viewBox', box.join(' '));
@@ -225,80 +223,42 @@ function GearCard({ index, replay }: { index: number; replay: number }) {
   const other = pick(piece.nameEn, piece.nameHu);
 
   return (
-    <button
-      type="button"
-      className={`gear-card${flipped ? ' flipped' : ''}`}
-      aria-label={flipped ? `${name} (${other})` : pick('Melyik hangszer ez? Koppints a válaszért.', 'Which instrument is this? Tap for the answer.')}
-      onPointerDown={(e) => { swipe.current = e.clientX; }}
-      onClick={(e) => {
-        // a lapozó húzás nem fordít: azt a szülő kezeli
-        if (swipe.current !== null && Math.abs(e.clientX - swipe.current) > 40) return;
-        setFlipped((f) => !f);
-      }}
-    >
-      <span className="gear-flip">
-        <span className="gear-face front tone-1">
+    <FlipCard
+      question={pick('Melyik hangszer ez? Koppints a válaszért.', 'Which instrument is this? Tap for the answer.')}
+      answer={`${name} (${other})`}
+      frontTone={1}
+      backTone={0}
+      reset={replay}
+      front={
+        <>
           <KitArt active={piece.id} lit={lit} svgRef={art} />
-          <span className={`gear-prompt${zoomed ? ' on' : ''}`}>{pick('Melyik hangszer ez?', 'Which instrument is this?')}</span>
-        </span>
-        <span className="gear-face back tone-0">
+          <span className={`flip-prompt${zoomed ? ' on' : ''}`}>{pick('Melyik hangszer ez?', 'Which instrument is this?')}</span>
+        </>
+      }
+      back={
+        <>
           <KitArt active={piece.id} lit camera={piece.camera} />
-          <span className="gear-name">{name}</span>
-          <span className="gear-other">{other}</span>
-        </span>
-      </span>
-    </button>
+          <span className="flip-name">{name}</span>
+          <span className="flip-other">{other}</span>
+        </>
+      }
+    />
   );
 }
 
-/** A Gear kvíz: flip cardok a felszerelés hangszereivel, gombbal, húzással és nyilakkal lapozva. */
+/** A Gear kvíz: flip cardok a felszerelés hangszereivel. */
 export function GearQuiz() {
   const { pick } = useI18n();
-  const [index, setIndex] = useState(0);
   const [replay, setReplay] = useState(0);
-  const start = useRef<number | null>(null);
-  const count = GEAR_PIECES.length;
-  const go = (delta: number) => setIndex((i) => (i + delta + count) % count);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') setIndex((i) => (i - 1 + count) % count);
-      if (e.key === 'ArrowRight') setIndex((i) => (i + 1) % count);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [count]);
-
   return (
-    <div className="gear-quiz">
-      <div className="gear-head">
-        <b>
-          {index + 1} / {count}
-        </b>
+    <FlipDeck
+      count={GEAR_PIECES.length}
+      extra={
         <button type="button" className="btn ghost small" onClick={() => setReplay((r) => r + 1)}>
           {pick('Animáció újra', 'Replay animation')}
         </button>
-      </div>
-      <div
-        className="gear-stage"
-        onPointerDown={(e) => { start.current = e.clientX; }}
-        onPointerUp={(e) => {
-          if (start.current === null) return;
-          const dx = e.clientX - start.current;
-          start.current = null;
-          if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1);
-        }}
-      >
-        <GearCard key={GEAR_PIECES[index].id} index={index} replay={replay} />
-      </div>
-      <div className="gear-nav">
-        <button type="button" className="btn ghost" onClick={() => go(-1)}>
-          {pick('Előző', 'Previous')}
-        </button>
-        <button type="button" className="btn primary" onClick={() => go(1)}>
-          {pick('Következő', 'Next')}
-        </button>
-      </div>
-    </div>
+      }
+      render={(i) => <GearCard key={GEAR_PIECES[i].id} index={i} replay={replay} />}
+    />
   );
 }

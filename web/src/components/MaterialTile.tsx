@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { findExercise, songPath } from '../data/catalog';
 import { findSong, useSongs } from '../songs/store';
-import { GEAR_PATH, GEAR_REF } from '../data/gear';
+import { quizPath } from '../data/quizzes';
 import { KICK_PERMS_PATH, KICK_PERMS_REF } from '../data/kickPermutations';
 import { STROKES_PATH, STROKES_REF } from '../data/strokes';
 import { VOICE_SPLIT_PATH, VOICE_SPLIT_REF } from '../data/voiceSplit';
@@ -30,11 +30,11 @@ export function MaterialTile({ m, tone, back, fresh }: Props) {
   const ex = m.kind === 'exercise' ? findExercise(m.ref) : undefined;
   const strokes = m.ref === STROKES_REF;
   const targets = [song || ex, m.file_path, m.link_url].filter(Boolean).length;
-  const gear = m.ref === GEAR_REF;
+  const quiz = quizPath(m.ref);
   const perms = m.ref === KICK_PERMS_REF;
   const split = m.ref === VOICE_SPLIT_REF;
   const scale = m.ref === RHYTHM_SCALE_REF;
-  if (!strokes && !gear && !perms && !split && !scale && (targets !== 1 || m.bars?.length)) return <MaterialCard m={m} fresh={fresh} />;
+  if (!strokes && !quiz && !perms && !split && !scale && (targets !== 1 || m.bars?.length)) return <MaterialCard m={m} fresh={fresh} />;
 
   const cls = `lesson-card tone-${tone}`;
   const kind = text(KIND_LABEL[m.kind]);
@@ -51,7 +51,7 @@ export function MaterialTile({ m, tone, back, fresh }: Props) {
   );
 
   if (strokes) return <Link className={cls} to={STROKES_PATH} state={{ back }}>{body}</Link>;
-  if (gear) return <Link className={cls} to={GEAR_PATH} state={{ back }}>{body}</Link>;
+  if (quiz) return <Link className={cls} to={quiz} state={{ back }}>{body}</Link>;
   if (scale) return <Link className={cls} to={RHYTHM_SCALE_PATH} state={{ back }}>{body}</Link>;
   if (split) return <Link className={cls} to={VOICE_SPLIT_PATH} state={{ back }}>{body}</Link>;
   if (perms) return <Link className={cls} to={KICK_PERMS_PATH} state={{ back }}>{body}</Link>;

@@ -1,6 +1,6 @@
 /* A Gear kvíz: a dobfelszerelés kilenc fő hangszere, mindegyikhez a kameraállás, ahová a teljes szett képéről ráközelít. */
 
-export const GEAR_REF = 'hangszerismeret/gear-kviz';
+export const GEAR_REF = 'kvizek/gear-kviz';
 /** A kiadott anyag oldala (a diák is eléri). */
 export const GEAR_PATH = '/anyag/gear-kviz';
 

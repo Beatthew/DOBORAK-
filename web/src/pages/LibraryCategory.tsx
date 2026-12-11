@@ -4,6 +4,9 @@ import { KitArt } from '../components/GearQuiz';
 import { Score } from '../components/Score';
 import { TopBar } from '../components/TopBar';
 import { GEAR_REF } from '../data/gear';
+import { QUIZ_CATEGORY } from '../data/quizzes';
+import { StickingCover } from '../components/StickingExercise';
+import { findSticking } from '../data/stickings';
 import { subdivisionOf, SUBDIVISIONS, toBeats, useLibrary, type Subdivision } from '../data/library';
 import { useI18n } from '../i18n';
 import { SongsHub } from './SongsHub';
@@ -38,7 +41,7 @@ export function LibraryCategory() {
     <>
       <TopBar title={text(category.name)} backTo="/tananyag" backLabel={library} />
       <main className="page">
-        {mine.some((i) => i.bars.length > 0) && (
+        {cat !== QUIZ_CATEGORY && mine.some((i) => i.bars.length > 0) && (
           <nav className="filters" aria-label={pick('Szűrők', 'Filters')}>
             <span>{pick('Szűrők:', 'Filters:')}</span>
             <button className={filter ? '' : 'on'} onClick={() => setFilter(null)}>
@@ -58,6 +61,8 @@ export function LibraryCategory() {
               {item.subtitle && <span className="item-tile-sub">{text(item.subtitle)}</span>}
               {`${item.category}/${item.id}` === GEAR_REF ? (
                 <KitArt />
+              ) : findSticking(item.category, item.id) ? (
+                <StickingCover hands={findSticking(item.category, item.id)!.hands} />
               ) : item.bars.length ? (
                 <Score bars={[toBeats(item.bars[0])]} />
               ) : (

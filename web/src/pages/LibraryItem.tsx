@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ClipPlayer, StoredClipPlayer } from '../components/ClipPlayer';
 import { GearQuiz } from '../components/GearQuiz';
+import { RhythmQuiz } from '../components/RhythmQuiz';
 import { KickPermutations } from '../components/KickPermutations';
 import { VoiceSplit } from '../components/VoiceSplit';
 import { RhythmScale } from '../components/RhythmScale';
@@ -11,10 +12,13 @@ import { StrokesLesson } from '../components/Strokes';
 import { TopBar } from '../components/TopBar';
 import { toBeats, useLibrary } from '../data/library';
 import { GEAR_REF } from '../data/gear';
+import { RHYTHM_QUIZ_REF } from '../data/rhythmCards';
 import { KICK_PERMS_REF } from '../data/kickPermutations';
 import { VOICE_SPLIT_REF } from '../data/voiceSplit';
 import { RHYTHM_SCALE_REF } from '../data/rhythmScale';
 import { STROKES_REF } from '../data/strokes';
+import { findSticking } from '../data/stickings';
+import { StickingExercise } from '../components/StickingExercise';
 import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { findClip } from '../songs/clips';
@@ -86,14 +90,29 @@ export function LibraryItem() {
     );
   }
 
-  if (`${item.category}/${item.id}` === GEAR_REF) {
+  const sticking = findSticking(item.category, item.id);
+  if (sticking) {
+    return (
+      <>
+        <TopBar title={text(item.title)} backTo={`/tananyag/${cat}`} backLabel={backLabel}>
+          <p className="top-sub">{text(item.subtitle)} · {sticking.hands.replace(/(.{4})(?=.)/g, '$1 ')}</p>
+        </TopBar>
+        <main className="page">
+          <StickingExercise key={sticking.id} sticking={sticking} />
+        </main>
+      </>
+    );
+  }
+
+  const quiz = `${item.category}/${item.id}`;
+  if (quiz === GEAR_REF || quiz === RHYTHM_QUIZ_REF) {
     return (
       <>
         <TopBar title={text(item.title)} backTo={`/tananyag/${cat}`} backLabel={backLabel}>
           <p className="top-sub">{text(item.subtitle)}</p>
         </TopBar>
         <main className="page">
-          <GearQuiz />
+          {quiz === GEAR_REF ? <GearQuiz /> : <RhythmQuiz />}
         </main>
       </>
     );

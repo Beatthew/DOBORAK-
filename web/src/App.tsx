@@ -17,7 +17,10 @@ import { SongPage } from './pages/SongPage';
 import { StudentHome } from './pages/StudentHome';
 import { StrokesPage } from './pages/StrokesPage';
 import { StudentLesson } from './pages/StudentLesson';
-import { GearQuizPage } from './pages/GearQuizPage';
+import { QuizPage } from './pages/QuizPage';
+import { GearQuiz } from './components/GearQuiz';
+import { RhythmQuiz } from './components/RhythmQuiz';
+import { RHYTHM_QUIZ_PATH } from './data/rhythmCards';
 import { GEAR_PATH } from './data/gear';
 import { STROKES_PATH } from './data/strokes';
 import { KICK_PERMS_PATH } from './data/kickPermutations';
@@ -80,7 +83,8 @@ export function App() {
                 <Route path="/" element={<Gate><Home /></Gate>} />
                 <Route path="/ora/:lessonId" element={<Gate><StudentLesson /></Gate>} />
                 <Route path={STROKES_PATH} element={<Gate><StrokesPage /></Gate>} />
-                <Route path={GEAR_PATH} element={<Gate><GearQuizPage /></Gate>} />
+                <Route path={GEAR_PATH} element={<Gate><QuizPage title="Gear kvíz" sub="A dobfelszerelés kilenc hangszere"><GearQuiz /></QuizPage></Gate>} />
+                <Route path={RHYTHM_QUIZ_PATH} element={<Gate><QuizPage title="Ritmuskép kvíz" sub="Negyedek, nyolcadok, tizenhatodok kimondva"><RhythmQuiz /></QuizPage></Gate>} />
                 <Route path={KICK_PERMS_PATH} element={<Gate><KickPermutationsPage /></Gate>} />
                 <Route path={VOICE_SPLIT_PATH} element={<Gate><VoiceSplitPage /></Gate>} />
                 <Route path={RHYTHM_SCALE_PATH} element={<Gate><RhythmScalePage /></Gate>} />

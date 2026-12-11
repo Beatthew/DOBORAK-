@@ -4,6 +4,7 @@ import type { ClipRef } from '../songs/clips';
 import type { Beats } from '../songs/types';
 import type { Fill, Groove } from '../types';
 import { fills, grooves } from './lessons';
+import { STICKINGS, STICKINGS_CATEGORY, stickingBar } from './stickings';
 import { VOICE_SPLIT_GROOVE, VOICE_SPLIT_SONG } from './voiceSplit';
 
 /* A tananyag: bővíthető kategóriák, bennük tételek. A beépített kategóriák és az eddig tanított groove-ok / fillek
@@ -41,8 +42,9 @@ export interface LibraryItem {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'hangszerismeret', name: 'Hangszerismeret / Gear' },
+  { id: 'kvizek', name: 'Kvízek' },
   { id: 'rudimentek', name: 'Rudimentek' },
+  { id: 'kezrendek', name: 'Kézrendek / Stickings' },
   { id: 'grooveok', name: 'Groove-ok' },
   { id: 'dalok', name: 'Dalok' },
   { id: 'fillek', name: 'Fillek' },
@@ -101,6 +103,19 @@ const TAUGHT: LibraryItem[] = [
     subtitle: f.titleHu,
     bpm: 90,
     bars: [fillBar(f)],
+    note: '',
+    image_path: null,
+    file_name: null,
+    builtin: true,
+  })),
+  // az alap kézrendek: a teljes anyag (hangsúly-variációk stb.) a components/StickingExercise.tsx-ben van
+  ...STICKINGS.map((s) => ({
+    id: s.id,
+    category: STICKINGS_CATEGORY,
+    title: s.title,
+    subtitle: s.subtitle,
+    bpm: 70,
+    bars: [stickingBar(s)],
     note: '',
     image_path: null,
     file_name: null,
@@ -174,12 +189,25 @@ const TAUGHT: LibraryItem[] = [
   },
   {
     id: 'gear-kviz',
-    category: 'hangszerismeret',
+    category: 'kvizek',
     title: 'Gear kvíz',
     subtitle: 'A dobfelszerelés kilenc hangszere',
     bpm: 90,
     // nincs kottája: a teljes anyag a components/GearQuiz.tsx-ben van
     bars: [],
+    note: '',
+    image_path: null,
+    file_name: null,
+    builtin: true,
+  },
+  {
+    id: 'ritmuskep-kviz',
+    category: 'kvizek',
+    title: 'Ritmuskép kvíz',
+    subtitle: 'Negyedek, nyolcadok, tizenhatodok kimondva',
+    bpm: 90,
+    // csak a tile előnézete: a teljes anyag a components/RhythmQuiz.tsx-ben van
+    bars: [{ beats: ['s', 's s', 's s s s', 's'] }],
     note: '',
     image_path: null,
     file_name: null,

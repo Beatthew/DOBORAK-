@@ -53,15 +53,19 @@ interface PlayerProps {
   follow?: boolean;
   /** felirat a kotta fölött; follow módban az épp látszó ütem sorszámával (0-tól) */
   caption?: (bar: number) => string;
+  /** a kotta csak olvasásra van, a lejátszás egy metronóm: a tempó annak a BPM-je, keverő nincs */
+  metronomeOnly?: boolean;
 }
 
+const METRONOME_ONLY: PracticeMix = { drums: 0, metro: 100 };
+
 /** Kotta lejátszógombbal és tempóval: visszahallgatható, a lejátszófej követi a kottát. */
-export function ScorePlayer({ id, bars, bpm, onBpm, min, max, restartOnChange, follow, caption }: PlayerProps) {
+export function ScorePlayer({ id, bars, bpm, onBpm, min, max, restartOnChange, follow, caption, metronomeOnly }: PlayerProps) {
   const { t, pick } = useI18n();
   const { playingId, step, toggle, stop } = usePlayback();
   const playId = `score:${id}`;
   const playing = playingId === playId;
-  const [mix, setMix] = usePracticeMix(playing);
+  const [mix, setMix] = usePracticeMix(playing, metronomeOnly ? METRONOME_ONLY : PRACTICE_MIX0);
   const restart = useRef(false);
   const play = () => {
     setPracticeMix(mix);
@@ -105,12 +109,12 @@ export function ScorePlayer({ id, bars, bpm, onBpm, min, max, restartOnChange, f
         </button>
         <label className="slider tempo">
           <span>
-            {pick('Tempó', 'Tempo')} <b>{bpm} BPM</b>
+            {metronomeOnly ? pick('Metronóm', 'Metronome') : pick('Tempó', 'Tempo')} <b>{bpm} BPM</b>
           </span>
           <input type="range" min={min ?? 40} max={max ?? 200} value={bpm} onChange={(e) => onBpm(+e.target.value)} />
         </label>
       </div>
-      <PracticeMixer mix={mix} onChange={setMix} />
+      {!metronomeOnly && <PracticeMixer mix={mix} onChange={setMix} />}
     </section>
   );
 }
@@ -138,8 +142,8 @@ export function PracticeMixer({ mix, onChange, className = '' }: { mix: Practice
 }
 
 /** egy gyakorlat saját keverése: induláskor és állításkor (ha épp ez szól) ez kerül a lejátszóra */
-export function usePracticeMix(playing: boolean) {
-  const [mix, setMix] = useState<PracticeMix>(PRACTICE_MIX0);
+export function usePracticeMix(playing: boolean, initial: PracticeMix = PRACTICE_MIX0) {
+  const [mix, setMix] = useState<PracticeMix>(initial);
   useEffect(() => {
     if (playing) setPracticeMix(mix);
   }, [playing, mix]);
