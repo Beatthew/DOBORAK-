@@ -8,8 +8,8 @@ import { SongMixer } from '../components/SongMixer';
 import { TopBar } from '../components/TopBar';
 import { useI18n } from '../i18n';
 import { SongEngine } from '../songs/engine';
-import { findSong, loadSongData, useSongs } from '../songs/store';
-import { fitWidth, marksOf, rowSVG, setPlayhead } from '../songs/notation';
+import { DRUM_PARTS, drumPartUrls, findSong, loadSongData, useSongs } from '../songs/store';
+import { fitWidth, marksOf, onlyParts, rowSVG, setPlayhead } from '../songs/notation';
 import type { Beats, ElementPart, SongData } from '../songs/types';
 
 /* Egy dal gyakorlása (a diák nézete, telefonra tervezve), a Song Practice motorjával.
@@ -127,6 +127,7 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
   const [err, setErr] = useState('');
   const [playing, setPlaying] = useState(false);
   const [bar, setBar] = useState(1);
+  const [partsReady, setPartsReady] = useState(false);
   const engRef = useRef<SongEngine | null>(null);
   const frame = useRef<FrameFn | null>(null);
 
@@ -138,10 +139,17 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
         if (!alive) return e.close();
         engRef.current = e;
         setEngine(e);
+        // kísérlet: ha a dal dobsávja szólamokra is bontva van, azokat is betölti (a szólam-pillékhez)
+        if (DRUM_PARTS[song.id])
+          drumPartUrls(song.id)
+            .then((u) => e.loadParts(u))
+            .then(() => alive && setPartsReady(true))
+            .catch((x) => console.warn('drum parts', x));
       })
       .catch((e) => alive && setErr(String(e.message || e)));
     return () => {
       alive = false;
+      setPartsReady(false);
       engRef.current?.close();
       engRef.current = null;
     };
@@ -183,7 +191,7 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
 
   const base = pathname.startsWith('/dev/') ? '/dev/dal' : '/dal';
   const go = useCallback((key: string) => nav(`${base}/${song.id}${key ? `/${key}` : ''}`, { replace: true, state }), [nav, base, song.id, state]);
-  const player = { engine, err, playing, toggle, bar, frame, go };
+  const player = { engine, err, playing, toggle, bar, frame, go, partsReady };
 
   return (
     <div className="sp-shell">
@@ -204,6 +212,8 @@ interface Player {
   bar: number;
   frame: MutableRefObject<FrameFn | null>;
   go: (key: string) => void;
+  /** a dobsáv szólamonként is betöltve (csak a szétbontott dalnál) */
+  partsReady: boolean;
 }
 
 /** a dal fejléce: vissza, cím, előadó, tanárnak Szerkesztés; alatta a szűrősáv. Görgetéskor fent marad. */
@@ -358,22 +368,28 @@ function ElementList({ song, type, open, i18n, ...player }: Player & { song: Son
         const isOpen = it.key === open;
         // a variációk csak akkor látszanak, ha az alapjuk (vagy valamelyik testvér-variáció) nyitva van
         if (it.variant && open?.replace(/v\d+$/, '') !== it.key.replace(/v\d+$/, '')) return null;
+        const nameNode = (
+          <span className="sp-item-name">
+            {it.variant && <small>{pick('VARIÁCIÓ', 'VARIATION')}</small>}
+            <b>{it.name}</b>
+            <span>{it.sub}</span>
+            {!it.variant && (() => {
+              const nv = items.filter((x) => x.variant && x.key.startsWith(`${it.key}v`)).length;
+              return nv > 0 && <small className="sp-var-count">{pick(`+ ${nv} variáció`, `+ ${nv} variation${nv > 1 ? 's' : ''}`)}</small>;
+            })()}
+          </span>
+        );
         return (
           <section key={it.key} className={`sp-item${it.variant ? ' var' : ''}${isOpen ? ' open' : ''}`}>
-            <button type="button" className="sp-item-head" aria-expanded={isOpen} onClick={() => player.go(isOpen ? (type === 'fill' ? 'fills' : 'grooves') : it.key)}>
-              <span className="sp-item-name">
-                {it.variant && <small>{pick('VARIÁCIÓ', 'VARIATION')}</small>}
-                <b>{it.name}</b>
-                <span>{it.sub}</span>
-                {!it.variant && (() => {
-                  const nv = items.filter((x) => x.variant && x.key.startsWith(`${it.key}v`)).length;
-                  return nv > 0 && <small className="sp-var-count">{pick(`+ ${nv} variáció`, `+ ${nv} variation${nv > 1 ? 's' : ''}`)}</small>;
-                })()}
-              </span>
-              <span className="sp-item-tag">{pick(`${it.bars} ÜTEM`, it.bars > 1 ? `${it.bars} BARS` : '1 BAR')}</span>
-              <Chevron />
-            </button>
-            {isOpen && <OpenItem song={song} part={it.part} isFill={type === 'fill'} name={it.name} {...player} />}
+            {isOpen ? (
+              <OpenItem song={song} part={it.part} isFill={type === 'fill'} name={it.name} head={nameNode} onClose={() => player.go(type === 'fill' ? 'fills' : 'grooves')} {...player} />
+            ) : (
+              <button type="button" className="sp-item-head" aria-expanded={false} onClick={() => player.go(it.key)}>
+                {nameNode}
+                <span className="sp-item-tag">{pick(`${it.bars} ÜTEM`, it.bars > 1 ? `${it.bars} BARS` : '1 BAR')}</span>
+                <Chevron />
+              </button>
+            )}
           </section>
         );
       })}
@@ -407,18 +423,26 @@ function SectionList({ song, open, i18n, ...player }: Player & { song: SongData;
         const n = it.to - it.from + 1;
         return (
           <section key={it.key} className={`sp-item${isOpen ? ' open' : ''}`}>
-            <button type="button" className="sp-item-head" aria-expanded={isOpen} onClick={() => player.go(isOpen ? 'sections' : it.key)}>
-              <span className="sp-item-name">
-                <b>{it.name}</b>
-                <span>
-                  {it.count > 1 ? pick(`${it.count}× a dalban · `, `${it.count}× in the song · `) : ''}
-                  {pick(`${it.from}–${it.to}. ütem`, `bars ${it.from}–${it.to}`)}
+            {(() => {
+              const nameNode = (
+                <span className="sp-item-name">
+                  <b>{it.name}</b>
+                  <span>
+                    {it.count > 1 ? pick(`${it.count}× a dalban · `, `${it.count}× in the song · `) : ''}
+                    {pick(`${it.from}–${it.to}. ütem`, `bars ${it.from}–${it.to}`)}
+                  </span>
                 </span>
-              </span>
-              <span className="sp-item-tag">{pick(`${n} ÜTEM`, n > 1 ? `${n} BARS` : '1 BAR')}</span>
-              <Chevron />
-            </button>
-            {isOpen && <OpenItem song={song} part={it.part} isFill={false} seq name={it.name} {...player} />}
+              );
+              return isOpen ? (
+                <OpenItem song={song} part={it.part} isFill={false} seq name={it.name} head={nameNode} onClose={() => player.go('sections')} {...player} />
+              ) : (
+                <button type="button" className="sp-item-head" aria-expanded={false} onClick={() => player.go(it.key)}>
+                  {nameNode}
+                  <span className="sp-item-tag">{pick(`${n} ÜTEM`, n > 1 ? `${n} BARS` : '1 BAR')}</span>
+                  <Chevron />
+                </button>
+              );
+            })()}
           </section>
         );
       })}
@@ -427,11 +451,31 @@ function SectionList({ song, open, i18n, ...player }: Player & { song: SongData;
   );
 }
 
-/** a kinyitott elem: a kotta (fillnél halványan előtte a beszálló ütem), ismétlés, lejátszás, keverő */
-function OpenItem({ song, part, isFill, seq = false, name, engine, err, playing, toggle, bar, frame }: Player & { song: SongData; part: ElementPart; isFill: boolean; seq?: boolean; name: string }) {
+const PART_LABEL: Record<string, [string, string]> = {
+  cymbals: ['Hihat · cintányérok', 'Hi-hat · cymbals'],
+  snare: ['Pergő', 'Snare'],
+  kick: ['Lábdob', 'Kick'],
+  toms: ['Tamok', 'Toms'],
+};
+
+/** a kinyitott elem: fent lejátszás, név, keverő; alatta a kotta (fillnél halványan előtte a beszálló ütem),
+    ismétlés és (a szólamokra bontott dalnál) a szólamok be/ki kapcsolása: a kotta és a hang is követi */
+function OpenItem({ song, part, isFill, seq = false, name, head, onClose, engine, err, playing, toggle, bar, frame, partsReady }: Player & { song: SongData; part: ElementPart; isFill: boolean; seq?: boolean; name: string; head: React.ReactNode; onClose: () => void }) {
   const { t, pick } = useI18n();
   const marks = useMemo(() => marksOf(song), [song]);
   const [mixer, setMixer] = useState(false);
+  const allParts = DRUM_PARTS[song.id];
+  const [on, setOn] = useState<string[]>(() => allParts ?? []);
+  const filtered = !!allParts && on.length < allParts.length;
+  const view = useCallback((b: Beats | null | undefined) => (filtered ? onlyParts(b, on) : b), [filtered, on]);
+  // a hang is csak a bekapcsolt szólamokat játssza; másik elemre lépve újra a teljes dob szól
+  useEffect(() => {
+    if (engine && partsReady) engine.setParts(on);
+  }, [engine, partsReady, on]);
+  useEffect(() => () => {
+    if (engine && allParts) engine.setParts(allParts);
+  }, [engine, allParts]);
+  const flip = (p: string) => setOn((o) => (o.includes(p) ? o.filter((x) => x !== p) : allParts!.filter((x) => x === p || o.includes(x))));
   const box = useRef<HTMLDivElement>(null), scoreBox = useRef<HTMLDivElement>(null);
   const loopBars = useMemo(() => range(part.loop[0], part.loop[1]), [part]);
 
@@ -451,17 +495,17 @@ function OpenItem({ song, part, isFill, seq = false, name, engine, err, playing,
     if (isFill) {
       const fillBars = loopBars.slice(1);
       return {
-        prev: rowSVG([song.score[loopBars[0]]], [''], 420, marks),
-        rows: [rowSVG(fillBars.map((n) => song.score[n]), fillBars.map(() => ''), 420 * fillBars.length, marks)],
+        prev: rowSVG([view(song.score[loopBars[0]])], [''], 420, marks),
+        rows: [rowSVG(fillBars.map((n) => view(song.score[n])), fillBars.map(() => ''), 420 * fillBars.length, marks)],
       };
     }
     const bars = part.bars || [part.beats], rows: string[] = [];
     for (let b0 = 0; b0 < bars.length; b0 += 2) {
       const p = bars.slice(b0, b0 + 2);
-      rows.push(rowSVG(p, p.map((_, i) => (bars.length > 1 ? `${b0 + i + 1}.` : '')), 560 * p.length));
+      rows.push(rowSVG(p.map(view), p.map((_, i) => (bars.length > 1 ? `${b0 + i + 1}.` : '')), 560 * p.length));
     }
     return { prev: '', rows };
-  }, [isFill, loopBars, part, song, marks]);
+  }, [isFill, loopBars, part, song, marks, view]);
 
   useEffect(() => {
     const bars = part.bars || [part.beats];
@@ -485,25 +529,17 @@ function OpenItem({ song, part, isFill, seq = false, name, engine, err, playing,
 
   const rep = Math.max(1, loopBars.indexOf(bar) + 1);
   return (
-    <div className="sp-item-body" ref={box}>
-      <div className="score-card sp-item-score">
-        <div className={`sp-item-notes${isFill ? ' with-prev' : ''}`} ref={scoreBox}>
-          {svgs.prev && <div className="sp-prev" dangerouslySetInnerHTML={{ __html: svgs.prev }} />}
-          <div className="sp-rows" dangerouslySetInnerHTML={{ __html: svgs.rows.join('') }} />
-        </div>
-        <small className="sp-score-note">
-          {isFill
-            ? pick('Halványan az előtte lévő ütem: vele együtt ismétlődik.', 'Faded: the bar before, which loops with it.')
-            : pick(`${loopBars.length} ütemes loop a dal saját hangjával`, `${loopBars.length}-bar loop with the song audio`)}
-        </small>
-      </div>
-      <div className="sp-item-ctrl">
+    <>
+      <div className="sp-item-top">
         <button type="button" className="sp-play" onClick={toggle} disabled={!engine} aria-label={`${playing ? t.stop : t.play}: ${name}`}>
           {playing ? (
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z" /></svg>
           ) : (
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
           )}
+        </button>
+        <button type="button" className="sp-item-head" aria-expanded onClick={onClose}>
+          {head}
         </button>
         <div className="sp-rep">
           {err ? (
@@ -518,19 +554,50 @@ function OpenItem({ song, part, isFill, seq = false, name, engine, err, playing,
             </>
           )}
         </div>
-        <button type="button" className={`sp-mix-btn${mixer ? ' on' : ''}`} aria-expanded={mixer} onClick={() => setMixer((m) => !m)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 4v16M12 4v16M18 4v16" />
-            <path d="M3 15h6M9 8h6M15 13h6" />
-          </svg>
-          {pick('Keverő', 'Mixer')}
+        <button type="button" className="sp-close" aria-label={pick('Bezárás', 'Close')} onClick={onClose}>
+          <Chevron />
         </button>
       </div>
-      {/* a keverő akkor is fut (a mentett hangerőket alkalmazza), ha csukva van */}
-      <div className="sp-item-mixer" hidden={!mixer}>
-        <SongMixer engine={engine} />
+      <div className="sp-item-body" ref={box}>
+        <div className="score-card sp-item-score">
+          <div className={`sp-item-notes${isFill ? ' with-prev' : ''}`} ref={scoreBox}>
+            {svgs.prev && <div className="sp-prev" dangerouslySetInnerHTML={{ __html: svgs.prev }} />}
+            <div className="sp-rows" dangerouslySetInnerHTML={{ __html: svgs.rows.join('') }} />
+          </div>
+          <small className="sp-score-note">
+            {isFill
+              ? pick('Halványan az előtte lévő ütem: vele együtt ismétlődik.', 'Faded: the bar before, which loops with it.')
+              : pick(`${loopBars.length} ütemes loop a dal saját hangjával`, `${loopBars.length}-bar loop with the song audio`)}
+          </small>
+        </div>
+        <div className={`sp-mixbox${mixer ? ' open' : ''}`}>
+          <button type="button" className="sp-mixbox-head" aria-expanded={mixer} onClick={() => setMixer((m) => !m)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 4v16M12 4v16M18 4v16" />
+              <path d="M3 15h6M9 8h6M15 13h6" />
+            </svg>
+            <span>{pick('Keverő', 'Mixer')}</span>
+            <Chevron />
+          </button>
+          {/* a keverő akkor is fut (a mentett hangerőket alkalmazza), ha csukva van */}
+          <div className="sp-item-mixer" hidden={!mixer}>
+          <SongMixer
+            bare
+            engine={engine}
+            parts={allParts && (
+              <div className="sp-parts" role="group" aria-label={pick('Szólamok', 'Parts')}>
+              {allParts.map((p) => (
+                <button key={p} type="button" className={on.includes(p) ? 'on' : ''} aria-pressed={on.includes(p)} disabled={!partsReady} onClick={() => flip(p)}>
+                  {pick(...PART_LABEL[p])}
+                </button>
+              ))}
+            </div>
+            )}
+          />
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

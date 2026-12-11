@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import type { SongEngine } from '../songs/engine';
 
@@ -30,7 +30,7 @@ const CHANNELS: [Channel, string, string, string][] = [
 /** A keverő: band, dob, klikk (metronóm) csatornák némítással, és a tempó (hangmagasság-változás nélkül).
  *  A beállítás megmarad és a motorra hat. „phone”: sötét kártya vízszintes faderekkel (a diák nézete),
  *  „console”: függőleges keverőpult szintjelzővel (a szerkesztő oldalsávja). */
-export function SongMixer({ engine, variant = 'phone' }: { engine: SongEngine | null; variant?: 'phone' | 'console' }) {
+export function SongMixer({ engine, variant = 'phone', parts, bare }: { engine: SongEngine | null; variant?: 'phone' | 'console'; /** a dob szólamai (be/ki), a hangerők fölött */ parts?: ReactNode; /** a „KEVERŐ” cím nélkül (ha a lenyitó gomb már mutatja) */ bare?: boolean }) {
   const { pick } = useI18n();
   const [mix, setMix] = useState(loadMix);
   const setM = (k: Channel | 'tempo', v: number) => setMix((m) => ({ ...m, [k]: v }));
@@ -74,9 +74,18 @@ export function SongMixer({ engine, variant = 'phone' }: { engine: SongEngine | 
 
   return (
     <section className={`mixer mixer-${variant}`} aria-label={pick('Keverő', 'Mixer')}>
-      <div className="mx-head">
-        <b>{pick('KEVERŐ', 'MIXER')}</b>
-      </div>
+      {!bare && (
+        <div className="mx-head">
+          <b>{pick('KEVERŐ', 'MIXER')}</b>
+        </div>
+      )}
+      {parts && (
+        <div className="mx-parts">
+          <small className="mx-sec">{pick('SZÓLAMOK', 'PARTS')}</small>
+          {parts}
+        </div>
+      )}
+      {parts && <small className="mx-sec">{pick('HANGERŐ', 'VOLUME')}</small>}
       <div className="mx-channels">
         {CHANNELS.map(([k, hu, en, color]) => {
           const v = mix[k], off = !!mix.muted[k] || v === 0;

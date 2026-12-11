@@ -82,6 +82,9 @@ export class SongEngine {
   loop: [number, number] | null = null;
   rate = 1;
   private buf!: Record<Ch, AudioBuffer>;
+  /** a teljes (eredeti) dobsáv; szólamok kikapcsolásakor a Drums csatorna a bekapcsoltak összege */
+  private drumsFull!: AudioBuffer;
+  private parts: Record<string, AudioBuffer> | null = null;
   private g!: Record<Ch, GainNode>;
   private pre!: Record<Ch, GainNode>;
   private metro!: GainNode;
@@ -111,6 +114,7 @@ export class SongEngine {
       }).then((b) => c.decodeAudioData(b));
     const [d, b] = await Promise.all([get(song.files.Drums), get(song.files.Band)]);
     e.buf = { Drums: d, Band: b };
+    e.drumsFull = d;
     const mk = () => c.createGain();
     e.g = { Drums: mk(), Band: mk() };
     e.pre = { Drums: mk(), Band: mk() };
@@ -257,6 +261,42 @@ export class SongEngine {
       return wav(Array.from({ length: B.numberOfChannels }, (_, c) => B.getChannelData(c).subarray(i0, i1)), sr);
     };
     return { Drums: cut(this.buf.Drums), Band: cut(this.buf.Band) };
+  }
+
+  /** a dobsáv szólamonként (lábdob, pergő, cintányérok, tamok): külön betöltve, csak ha a dalhoz van */
+  async loadParts(urls: Record<string, string>) {
+    const entries = await Promise.all(
+      Object.entries(urls).map(async ([k, u]) => {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error(`${k} (${r.status})`);
+        return [k, await this.ctx.decodeAudioData(await r.arrayBuffer())] as const;
+      }),
+    );
+    this.parts = Object.fromEntries(entries);
+  }
+
+  /** csak ezek a szólamok szóljanak a dobsávból (mind bekapcsolva: az eredeti dobsáv) */
+  setParts(on: string[]) {
+    if (!this.parts) return;
+    const keys = Object.keys(this.parts);
+    let b = this.drumsFull;
+    if (!keys.every((k) => on.includes(k))) {
+      const F = this.drumsFull, n = F.length, nc = F.numberOfChannels;
+      b = this.ctx.createBuffer(nc, n, F.sampleRate);
+      for (const k of on) {
+        const P = this.parts[k];
+        if (!P) continue;
+        for (let c = 0; c < nc; c++) {
+          const dst = b.getChannelData(c), src = P.getChannelData(Math.min(c, P.numberOfChannels - 1)), m = Math.min(n, src.length);
+          for (let i = 0; i < m; i++) dst[i] += src[i];
+        }
+      }
+    }
+    if (b === this.buf.Drums) return;
+    this.buf.Drums = b;
+    this.stKey = null;
+    if (this.playing) this.seek(this.time());
+    else if (this.rate !== 1) this.prepStretch().catch(() => {});
   }
 
   /** 0–1, négyzetes görbével (természetesebb halkítás) */

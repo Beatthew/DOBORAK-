@@ -219,3 +219,20 @@ export function fitWidth(el: Element | null, nBars: number) {
   if (!r || !r.width || !r.height) return 500 * nBars;
   return Math.max(300 * nBars, Math.min(650 * nBars, (r.width / r.height) * VIEWBOX_H));
 }
+
+/** a dobszólamok és a kottabeli hangszerbetűik */
+export const PART_INST: Record<string, string> = { cymbals: 'hocr', snare: 's', kick: 'k', toms: 'tuf' };
+
+/** egy ütem kottája csak a megadott szólamok hangjaival (a többi helyén szünet) */
+export function onlyParts(beats: Beats | null | undefined, on: string[]): Beats | null | undefined {
+  if (!beats) return beats;
+  const keep = on.map((p) => PART_INST[p] ?? '').join('');
+  const out = beats.map((q) =>
+    q.split(' ').map((tok) => {
+      const left = tok.split('+').filter((n) => keep.includes(n.replace(/[()~>]/g, '')[0] ?? '-'));
+      return left.length ? left.join('+') : '-';
+    }).join(' '),
+  ) as Beats;
+  if (beats.hands) out.hands = beats.hands;
+  return out;
+}

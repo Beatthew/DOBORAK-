@@ -87,6 +87,18 @@ export function songSummary(s: SongRow) {
 
 export const coverUrl = (s: Pick<SongRow, 'video_id'>) => (s.video_id ? `https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg` : null);
 
+/** Kísérlet: ezeknek a dalainak a dobsávja szólamokra is bontva van a tárhelyen (DrumSep: songs/<id>/<szólam>.mp3). */
+export const DRUM_PARTS: Record<string, string[]> = { p0vM9iINl28: ['cymbals', 'snare', 'kick', 'toms'] };
+
+/** a szólamsávok rövid ideig érvényes linkjei */
+export async function drumPartUrls(id: string): Promise<Record<string, string>> {
+  const parts = DRUM_PARTS[id];
+  if (!supabase || !parts) return {};
+  const { data, error } = await supabase.storage.from('songs').createSignedUrls(parts.map((p) => `${id}/${p}.mp3`), 60 * 60 * 6);
+  if (error || !data || data.some((d) => !d.signedUrl)) throw new Error('A szólamsávok nem érhetők el.');
+  return Object.fromEntries(parts.map((p, i) => [p, data[i].signedUrl!]));
+}
+
 /** a lejátszó dala: a szerkezet + a két sáv rövid ideig érvényes linkje */
 export async function loadSongData(row: SongRow): Promise<SongData> {
   if (!supabase || !row.structure) throw new Error('A dal még nincs kész.');
