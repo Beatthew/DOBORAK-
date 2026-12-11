@@ -4,7 +4,9 @@ Ugyanaz, mint a Song Practice szervere (server.py run_job), csak a munka a Supab
   1. a songs táblában 'queued' sort vesz fel (a Dalok oldal teszi oda),
   2. letölti a YouTube hangot (yt-dlp), szétválasztja dobra és bandre (Demucs htdemucs, a GPU-n),
   3. megkeresi az ütemeket és a szekciókat (structure.analyze, beat_this),
-  4. a két sávot a „songs” tárhelyre tölti (songs/<id>/drums.mp3, band.mp3), a szerkezetet a structure oszlopba írja.
+  4. a dobsávot szólamokra bontja (DrumSep: lábdob, pergő, cintányérok, tamok; a gyakorló oldal keverőjében kapcsolhatók),
+  5. a sávokat a „songs” tárhelyre tölti (songs/<id>/drums.mp3, band.mp3, kick/snare/cymbals/toms.mp3),
+     a szerkezetet a structure oszlopba, a szólamok listáját a drum_parts oszlopba írja.
 Közben a status / progress mezőt frissíti (a Dalok oldal élőben mutatja), és életjelet ad (worker_status).
 
 Indítás: start-worker.bat (a repó gyökerében). A worker/.env-ben kell: SUPABASE_URL és SUPABASE_SERVICE_KEY.
@@ -27,6 +29,7 @@ import torch
 import yt_dlp
 from demucs.apply import apply_model
 from demucs.pretrained import get_model
+from demucs.states import load_model
 
 import structure
 
@@ -38,6 +41,10 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 SR = 44100
 POLL = 5          # mp: ilyen sűrűn néz új munkát
 BUSY = ("downloading", "separating", "analyzing")
+# DrumSep (github.com/inagoy/drumsep): Demucs-modell, ami a dobsávot négy szólamra bontja. A fájl a worker/models/drumsep-ben.
+DRUMSEP = ROOT / "models" / "drumsep" / "49469ca8.th"
+PART_NAMES = {"bombo": "kick", "redoblante": "snare", "platillos": "cymbals", "toms": "toms"}
+PARTS = ["cymbals", "snare", "kick", "toms"]   # a keverőben ebben a sorrendben (fentről lefelé, mint a kottán)
 
 
 def load_env():
@@ -100,6 +107,31 @@ def model():
         _model = get_model("htdemucs")
         _model.to(DEVICE).eval()
     return _model
+
+
+_drumsep = None
+
+
+def drumsep():
+    global _drumsep
+    if _drumsep is None:
+        # a modellfájl egy Demucs-csomag (HDemucs osztály + tenzorok), ezért kell a weights_only=False
+        pkg = torch.load(DRUMSEP, map_location="cpu", weights_only=False)
+        _drumsep = load_model(pkg).to(DEVICE).eval()
+    return _drumsep
+
+
+def split_drums(drums_mp3, out_dir):
+    """a dobsáv szólamonként: out_dir/{kick,snare,cymbals,toms}.mp3"""
+    m = drumsep()
+    wav = torch.from_numpy(decode(drums_mp3))
+    ref = wav.mean(0)
+    mean, std = ref.mean(), ref.std() + 1e-8
+    with torch.no_grad():
+        stems = apply_model(m, ((wav - mean) / std)[None], device=DEVICE, split=True, overlap=0.25, progress=False)[0]
+    stems = (stems * std + mean).cpu().numpy()
+    for i, src in enumerate(m.sources):
+        encode_mp3(stems[i], out_dir / f"{PART_NAMES[src]}.mp3")
 
 
 def decode(path):
@@ -167,11 +199,15 @@ def run_job(row):
         update(sid, status="separating", progress=0)
         if not ((out_dir / "drums.mp3").exists() and (out_dir / "band.mp3").exists()):
             separate(out_dir / "source.mp3", out_dir)
+        if not all((out_dir / f"{p}.mp3").exists() for p in PARTS):
+            split_drums(out_dir / "drums.mp3", out_dir)
         update(sid, status="analyzing", progress=0)
         s = structure.analyze(decode(out_dir / "drums.mp3"), decode(out_dir / "band.mp3"), device=DEVICE)
         upload(f"{sid}/drums.mp3", out_dir / "drums.mp3")
         upload(f"{sid}/band.mp3", out_dir / "band.mp3")
-        update(sid, status="done", progress=100, structure=s)
+        for p in PARTS:
+            upload(f"{sid}/{p}.mp3", out_dir / f"{p}.mp3")
+        update(sid, status="done", progress=100, structure=s, drum_parts=PARTS)
         print(f"kész: {title} ({sid})")
     except Exception as exc:  # yt-dlp / ffmpeg / modell hibák a Dalok oldalon jelennek meg
         traceback.print_exc()
@@ -190,8 +226,15 @@ def next_job():
 
 def main():
     print(f"BEATHUB feldolgozó · {DEVICE} · {URL}")
-    # ami egy leállás miatt félbemaradt, az újra sorra kerül
-    rest("PATCH", "songs?status=in.(downloading,separating,analyzing)", data=json.dumps({"status": "queued", "progress": 0}))
+    # ami egy leállás miatt félbemaradt, az újra sorra kerül. A gép indulásakor a hálózat még nem mindig él:
+    # ilyenkor vár és újrapróbálja, nem áll le (régen ezen halt meg a Windows indításakor).
+    while True:
+        try:
+            rest("PATCH", "songs?status=in.(downloading,separating,analyzing)", data=json.dumps({"status": "queued", "progress": 0}))
+            break
+        except requests.RequestException as exc:
+            print(f"nincs kapcsolat a Supabase-zel, 15 mp múlva újra: {exc.__class__.__name__}")
+            time.sleep(15)
     threading.Thread(target=heartbeat, daemon=True).start()
     while True:
         try:

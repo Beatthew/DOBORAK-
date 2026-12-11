@@ -8,3 +8,4 @@ worker/.env
 worker/work/
 worker/__pycache__/
 worker/migrate-preview.json
+worker/models/

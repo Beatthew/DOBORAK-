@@ -43,6 +43,8 @@ export interface SongData {
   /** [ütem, mp] pontok, köztük lineáris. */
   tempoMap: [number, number][];
   files: { Drums: string; Band: string };
+  /** a dobsáv szólamai, ha szét van bontva (a keverőben be/ki kapcsolhatók) */
+  parts?: string[];
   sections: Section[];
   events: SongEvent[];
   /** 1-től indexelve; üres = szünet. */

@@ -8,7 +8,7 @@ import { SongMixer } from '../components/SongMixer';
 import { TopBar } from '../components/TopBar';
 import { useI18n } from '../i18n';
 import { SongEngine } from '../songs/engine';
-import { DRUM_PARTS, drumPartUrls, findSong, loadSongData, useSongs } from '../songs/store';
+import { drumPartUrls, findSong, loadSongData, useSongs } from '../songs/store';
 import { fitWidth, marksOf, onlyParts, rowSVG, setPlayhead } from '../songs/notation';
 import type { Beats, ElementPart, SongData } from '../songs/types';
 
@@ -140,8 +140,8 @@ function SongView({ song, selKey }: { song: SongData; selKey: string }) {
         engRef.current = e;
         setEngine(e);
         // kísérlet: ha a dal dobsávja szólamokra is bontva van, azokat is betölti (a szólam-pillékhez)
-        if (DRUM_PARTS[song.id])
-          drumPartUrls(song.id)
+        if (song.parts)
+          drumPartUrls(song.id, song.parts)
             .then((u) => e.loadParts(u))
             .then(() => alive && setPartsReady(true))
             .catch((x) => console.warn('drum parts', x));
@@ -464,7 +464,7 @@ function OpenItem({ song, part, isFill, seq = false, name, head, onClose, engine
   const { t, pick } = useI18n();
   const marks = useMemo(() => marksOf(song), [song]);
   const [mixer, setMixer] = useState(false);
-  const allParts = DRUM_PARTS[song.id];
+  const allParts = song.parts;
   const [on, setOn] = useState<string[]>(() => allParts ?? []);
   const filtered = !!allParts && on.length < allParts.length;
   const view = useCallback((b: Beats | null | undefined) => (filtered ? onlyParts(b, on) : b), [filtered, on]);

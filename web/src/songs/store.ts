@@ -19,6 +19,8 @@ export interface SongRow {
   structure: Structure | null;
   published: boolean;
   folder: string | null;
+  /** a dobsáv szólamokra bontva (a worker teszi a tárhelyre): pl. cymbals, snare, kick, toms; null, ha nincs */
+  drum_parts: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -87,13 +89,9 @@ export function songSummary(s: SongRow) {
 
 export const coverUrl = (s: Pick<SongRow, 'video_id'>) => (s.video_id ? `https://i.ytimg.com/vi/${s.video_id}/mqdefault.jpg` : null);
 
-/** Kísérlet: ezeknek a dalainak a dobsávja szólamokra is bontva van a tárhelyen (DrumSep: songs/<id>/<szólam>.mp3). */
-export const DRUM_PARTS: Record<string, string[]> = { p0vM9iINl28: ['cymbals', 'snare', 'kick', 'toms'] };
-
-/** a szólamsávok rövid ideig érvényes linkjei */
-export async function drumPartUrls(id: string): Promise<Record<string, string>> {
-  const parts = DRUM_PARTS[id];
-  if (!supabase || !parts) return {};
+/** a szólamsávok (songs/<id>/<szólam>.mp3) rövid ideig érvényes linkjei */
+export async function drumPartUrls(id: string, parts: string[]): Promise<Record<string, string>> {
+  if (!supabase || !parts.length) return {};
   const { data, error } = await supabase.storage.from('songs').createSignedUrls(parts.map((p) => `${id}/${p}.mp3`), 60 * 60 * 6);
   if (error || !data || data.some((d) => !d.signedUrl)) throw new Error('A szólamsávok nem érhetők el.');
   return Object.fromEntries(parts.map((p, i) => [p, data[i].signedUrl!]));
@@ -104,5 +102,5 @@ export async function loadSongData(row: SongRow): Promise<SongData> {
   if (!supabase || !row.structure) throw new Error('A dal még nincs kész.');
   const { data, error } = await supabase.storage.from('songs').createSignedUrls([`${row.id}/drums.mp3`, `${row.id}/band.mp3`], 60 * 60 * 6);
   if (error || !data || data.some((d) => !d.signedUrl)) throw new Error('A hangsávok nem érhetők el.');
-  return toSongData(row, row.structure, { Drums: data[0].signedUrl!, Band: data[1].signedUrl! });
+  return { ...toSongData(row, row.structure, { Drums: data[0].signedUrl!, Band: data[1].signedUrl! }), parts: row.drum_parts?.length ? row.drum_parts : undefined };
 }
