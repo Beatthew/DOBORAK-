@@ -96,7 +96,7 @@ export function LibraryItem() {
     return (
       <>
         <TopBar title={text(item.title)} backTo={`/tananyag/${cat}`} backLabel={backLabel}>
-          <p className="top-sub">{text(item.subtitle)}</p>
+          {item.subtitle && <p className="top-sub">{text(item.subtitle)}</p>}
         </TopBar>
         <main className="page">
           {bench.wb === ALPHABET_WORKBENCH ? <RhythmAlphabet /> : <StickingExercise key={bench.wb.id} wb={bench.wb} />}

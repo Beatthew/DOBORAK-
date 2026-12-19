@@ -90,12 +90,39 @@ function Legend({ title }: { title: string }) {
   );
 }
 
-/** Egy betű kártyaként: a megnyomott billentyűből nagyul ki; koppintásra megfordul, a hátoldalán a ritmusképlete van. */
-function Cards() {
+interface Tempo {
+  bpm: number;
+  onBpm: (bpm: number) => void;
+}
+
+/** Lejátszás és tempó egy sorban; a Space is indít és megállít. children: a sor végére kerülő gomb. */
+function Transport({ player, disabled, bpm, onBpm, children }: Tempo & { player: ReturnType<typeof usePatternPlayer>; disabled: boolean; children?: ReactNode }) {
+  const { pick } = useI18n();
+  const toggle = useRef(player.toggle);
+  toggle.current = player.toggle;
+  useEffect(() => onSpace(() => toggle.current()), []);
+  return (
+    <div className="ra-tools">
+      <button type="button" className="ra-play" disabled={disabled} aria-label={player.playing ? pick('Megállítás', 'Stop') : pick('Lejátszás', 'Play')} onClick={player.toggle}>
+        {player.playing ? <StopIcon /> : <PlayIcon />}
+      </button>
+      <label>
+        <input type="range" min={40} max={160} value={bpm} aria-label={pick('Tempó', 'Tempo')} onChange={(e) => onBpm(+e.target.value)} />
+        <span>{bpm} BPM</span>
+      </label>
+      {children}
+    </div>
+  );
+}
+
+/** Egy betű kártyaként: a megnyomott billentyűből nagyul ki; koppintásra megfordul, a hátoldalán a ritmusképlete van.
+ *  Körbe ismételve le is játszható; játék közben másik betűre váltva az szól tovább. */
+function Cards({ bpm, onBpm }: Tempo) {
   const { pick } = useI18n();
   const spoken = useSpoken();
   const [sel, setSel] = useState<AlphabetLetter | null>(null);
   const [flipped, setFlipped] = useState(false);
+  const player = usePatternPlayer(sel?.hits ?? [], bpm);
   const card = useRef<HTMLButtonElement>(null);
   const keys = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -134,7 +161,7 @@ function Cards() {
             <span className="ra-inner">
               <span className="ra-face">
                 <b>{sel.letter}</b>
-                <Dots a={sel} />
+                <Dots a={sel} at={player.step} />
               </span>
               <span className="ra-face back">
                 <b>{sel.letter}</b>
@@ -146,6 +173,7 @@ function Cards() {
           <Legend title={pick('Válassz egy betűt', 'Pick a letter')} />
         )}
       </div>
+      <Transport player={player} disabled={!sel} bpm={bpm} onBpm={onBpm} />
       <Keys on={sel} onPress={choose} keyRef={(a, el) => (keys.current[a.letter] = el)} />
     </>
   );
@@ -153,12 +181,11 @@ function Cards() {
 
 /** Ritmusmondat: a megnyomott betűk egymás mellé íródnak, és mindig kitöltik a szélességet (soronként legfeljebb négy).
  *  Pöttyökként vagy kottaként olvasható, és le is játszható. */
-function Sentence() {
+function Sentence({ bpm, onBpm }: Tempo) {
   const { pick } = useI18n();
   const spoken = useSpoken();
   const [text, setText] = useState<AlphabetLetter[]>([]);
   const [notes, setNotes] = useState(false);
-  const [bpm, setBpm] = useState(70);
   const player = usePatternPlayer(text.flatMap((a) => a.hits), bpm);
   const sheet = useRef<HTMLDivElement>(null);
   const hold = useRef(0);
@@ -166,9 +193,6 @@ function Sentence() {
 
   const back = () => setText((t) => t.slice(0, -1));
   useTyping((a) => setText((t) => [...t, a]), back);
-  const toggle = useRef(player.toggle);
-  toggle.current = player.toggle;
-  useEffect(() => onSpace(() => toggle.current()), []);
   useEffect(() => () => clearTimeout(hold.current), []);
 
   // íráskor a mondat vége, lejátszáskor az épp szóló betű marad látható
@@ -202,14 +226,7 @@ function Sentence() {
           <Legend title={pick('Írj egy ritmust a betűkkel', 'Write a rhythm with the letters')} />
         )}
       </div>
-      <div className="ra-tools">
-        <button type="button" className="ra-play" disabled={!text.length} aria-label={player.playing ? pick('Megállítás', 'Stop') : pick('Lejátszás', 'Play')} onClick={player.toggle}>
-          {player.playing ? <StopIcon /> : <PlayIcon />}
-        </button>
-        <label>
-          <input type="range" min={40} max={160} value={bpm} aria-label={pick('Tempó', 'Tempo')} onChange={(e) => setBpm(+e.target.value)} />
-          <span>{bpm} BPM</span>
-        </label>
+      <Transport player={player} disabled={!text.length} bpm={bpm} onBpm={onBpm}>
         <button type="button" className="ra-view" aria-pressed={notes} aria-label={pick('Kottaként', 'As notation')} title={notes ? pick('Pöttyök', 'Dots') : pick('Kotta', 'Notation')} onClick={() => setNotes((v) => !v)}>
           <span className={notes ? '' : 'on'}>
             <i />
@@ -217,7 +234,7 @@ function Sentence() {
           </span>
           <span className={notes ? 'on' : ''}>♫</span>
         </button>
-      </div>
+      </Transport>
       <Keys
         onPress={(a) => setText((t) => [...t, a])}
         extra={
@@ -250,6 +267,7 @@ function Sentence() {
 export function RhythmAlphabet() {
   const { pick } = useI18n();
   const [mode, setMode] = useState<'cards' | 'sentence'>('cards');
+  const [bpm, setBpm] = useState(70);
   return (
     <div className="ra">
       <div className="ra-modes" role="group" aria-label={pick('Mód', 'Mode')}>
@@ -260,7 +278,7 @@ export function RhythmAlphabet() {
           {pick('Mondat', 'Sentence')}
         </button>
       </div>
-      {mode === 'sentence' ? <Sentence /> : <Cards />}
+      {mode === 'sentence' ? <Sentence bpm={bpm} onBpm={setBpm} /> : <Cards bpm={bpm} onBpm={setBpm} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { toBeats } from '../data/library';
 import {
   ACCENT_VARIATIONS,
+  ALPHABET_WORKBENCH,
   isAccented,
   STICKINGS,
   stickingBar,
@@ -14,6 +15,7 @@ import {
 import { useI18n } from '../i18n';
 import { preloadSamples, SCORE_DIV, scoreBars, setPracticeMix } from '../audio/engine';
 import { usePlayback } from '../audio/playback';
+import { AlphabetLogo } from './AlphabetLogo';
 import { PlayIcon, StopIcon } from './Icons';
 import { Score } from './Score';
 
@@ -65,6 +67,11 @@ export function StickingCover({ hands }: { hands: string }) {
   );
 }
 
+/** Egy kottás gyakorlat csempéjének borítója: a saját logója, vagy a kézrend / név nagy betűkkel. */
+export function WorkbenchCover({ wb, sticking }: { wb: Workbench; sticking?: Sticking }) {
+  return wb === ALPHABET_WORKBENCH ? <AlphabetLogo /> : <StickingCover hands={sticking ? sticking.hands : wb.cover} />;
+}
+
 /** Egy kiadott gyakorlat ugyanolyan csempeként, mint a tananyagban: kattintásra a gyakorlat oldala. */
 export function WorkbenchTile({
   wb,
@@ -92,8 +99,8 @@ export function WorkbenchTile({
           {text(title || (sticking ? sticking.title : wb.title))}
           {badge}
         </span>
-        <span className="item-tile-sub">{text(sticking ? sticking.subtitle : wb.subtitle)}</span>
-        <StickingCover hands={sticking ? sticking.hands : wb.cover} />
+        {(sticking ?? wb).subtitle && <span className="item-tile-sub">{text((sticking ?? wb).subtitle)}</span>}
+        <WorkbenchCover wb={wb} sticking={sticking} />
       </Link>
       {children}
     </div>

@@ -5,7 +5,7 @@ import { Score } from '../components/Score';
 import { TopBar } from '../components/TopBar';
 import { GEAR_REF } from '../data/gear';
 import { QUIZ_CATEGORY } from '../data/quizzes';
-import { StickingCover } from '../components/StickingExercise';
+import { WorkbenchCover } from '../components/StickingExercise';
 import { workbenchOf } from '../data/stickings';
 import { RhythmScatter } from '../components/RhythmQuiz';
 import { RHYTHM_QUIZ_REF } from '../data/rhythmCards';
@@ -66,7 +66,7 @@ export function LibraryCategory() {
               ) : `${item.category}/${item.id}` === RHYTHM_QUIZ_REF ? (
                 <RhythmScatter />
               ) : workbenchOf(`${item.category}/${item.id}`) ? (
-                <StickingCover hands={workbenchOf(`${item.category}/${item.id}`)!.wb.cover} />
+                <WorkbenchCover wb={workbenchOf(`${item.category}/${item.id}`)!.wb} />
               ) : item.bars.length ? (
                 <Score bars={[toBeats(item.bars[0])]} />
               ) : (

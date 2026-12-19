@@ -7235,9 +7235,10 @@ body.se-resizing * {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 1px solid var(--ink);
+  border: 0;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ink);
+  color: var(--mint);
 }
 
 .ra-play svg {
@@ -7497,4 +7498,17 @@ body.se-resizing * {
   .ra-inner {
     transition: none;
   }
+}
+
+/* a Ritmus ABC borítója: három betűkártya */
+.alphabet-logo {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: auto auto 0;
+}
+
+.assigned-tile .alphabet-logo {
+  flex: 1 1 0;
+  min-height: 0;
 }

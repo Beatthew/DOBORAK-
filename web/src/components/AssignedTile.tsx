@@ -15,7 +15,7 @@ import { findSong, useSongs } from '../songs/store';
 import { KitArt } from './GearQuiz';
 import { TrashIcon } from './Icons';
 import { RhythmScatter } from './RhythmQuiz';
-import { StickingCover } from './StickingExercise';
+import { WorkbenchCover } from './StickingExercise';
 
 const FIXED_PATHS: Record<string, string> = {
   [STROKES_REF]: STROKES_PATH,
@@ -39,7 +39,7 @@ export function AssignedTile({ m, onDelete, back, tone = 0 }: { m: Material; onD
     : quizPath(m.ref) ?? (m.ref && FIXED_PATHS[m.ref]) ?? (song ? songPath(song.id) : ex ? `/lesson/${ex.ref}` : m.kind === 'library' && m.ref ? `/tananyag/${m.ref}` : null);
 
   const cover: ReactNode = bench ? (
-    <StickingCover hands={bench.sticking ? bench.sticking.hands : bench.wb.cover} />
+    <WorkbenchCover wb={bench.wb} sticking={bench.sticking} />
   ) : m.ref === GEAR_REF || m.ref === 'hangszerismeret/gear-kviz' ? (
     <KitArt />
   ) : m.ref === RHYTHM_QUIZ_REF ? (

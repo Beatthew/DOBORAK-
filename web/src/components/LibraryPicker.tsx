@@ -9,7 +9,7 @@ import { playable, useSongs } from '../songs/store';
 import { KitArt } from './GearQuiz';
 import { RhythmScatter } from './RhythmQuiz';
 import { Score } from './Score';
-import { StickingCover } from './StickingExercise';
+import { WorkbenchCover } from './StickingExercise';
 
 interface Props {
   /** songs: csak a dalok listája; library: a tananyag kategóriái, bennük a tételek */
@@ -25,7 +25,7 @@ function Cover({ e }: { e: PickEntry }) {
   if (e.ref === GEAR_REF) return <KitArt />;
   if (e.ref === RHYTHM_QUIZ_REF) return <RhythmScatter />;
   const bench = e.kind === 'library' ? workbenchOf(e.ref) : undefined;
-  if (bench) return <StickingCover hands={bench.wb.cover} />;
+  if (bench) return <WorkbenchCover wb={bench.wb} />;
   return e.preview ? <Score bars={[toBeats(e.preview)]} /> : null;
 }
 

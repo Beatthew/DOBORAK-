@@ -46,7 +46,6 @@ export const CATEGORIES: Category[] = [
   { id: 'rudimentek', name: 'Rudimentek' },
   { id: 'kezrendek', name: 'Kézrendek / Stickings' },
   { id: 'drop-method', name: 'DROP method' },
-  { id: 'rhythmic-alphabet', name: 'Rhythmic Alphabet' },
   { id: 'grooveok', name: 'Groove-ok' },
   { id: 'dalok', name: 'Dalok' },
   { id: 'fillek', name: 'Fillek' },

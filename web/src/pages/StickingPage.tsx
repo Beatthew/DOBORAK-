@@ -14,7 +14,7 @@ export function StickingPage({ wb }: { wb: Workbench }) {
   return (
     <>
       <TopBar title={text(wb.title)} backTo={state?.back ?? '/'} backLabel={pick('Vissza', 'Back')}>
-        <p className="top-sub">{text(wb.subtitle)}</p>
+        {wb.subtitle && <p className="top-sub">{text(wb.subtitle)}</p>}
       </TopBar>
       <main className="page">
         {wb === ALPHABET_WORKBENCH ? <RhythmAlphabet /> : <StickingExercise key={`${wb.id}/${id}`} wb={wb} initial={findSticking(id)} />}

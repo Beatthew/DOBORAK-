@@ -78,14 +78,14 @@ export const DROP_WORKBENCH: Workbench = {
   tabs: DROP_TABS,
 };
 
-/** Rhythmic Alphabet: saját felülete van (components/RhythmAlphabet.tsx), de ugyanúgy nyílik és adható ki, mint a többi. */
+/** Ritmus ABC (Rhythmic Alphabet): a Ritmusgyakorlatok egyik tétele; saját felülete van (components/RhythmAlphabet.tsx), de ugyanúgy nyílik és adható ki, mint a többi. */
 export const ALPHABET_WORKBENCH: Workbench = {
   id: 'rhythmic-alphabet',
-  category: 'rhythmic-alphabet',
-  title: 'Rhythmic Alphabet',
-  subtitle: 'Négy hang minden variációja, A-tól P-ig',
+  category: 'ritmusgyakorlatok',
+  title: 'Ritmus ABC',
+  subtitle: '',
   path: '/anyag/rhythmic-alphabet',
-  cover: 'ABCD',
+  cover: 'ABC',   // a csempén logó van helyette (components/AlphabetLogo.tsx)
   tabs: [],
 };
 
