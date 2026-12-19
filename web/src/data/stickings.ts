@@ -78,7 +78,18 @@ export const DROP_WORKBENCH: Workbench = {
   tabs: DROP_TABS,
 };
 
-export const WORKBENCHES = [STICKINGS_WORKBENCH, DROP_WORKBENCH];
+/** Rhythmic Alphabet: saját felülete van (components/RhythmAlphabet.tsx), de ugyanúgy nyílik és adható ki, mint a többi. */
+export const ALPHABET_WORKBENCH: Workbench = {
+  id: 'rhythmic-alphabet',
+  category: 'rhythmic-alphabet',
+  title: 'Rhythmic Alphabet',
+  subtitle: 'Négy hang minden variációja, A-tól P-ig',
+  path: '/anyag/rhythmic-alphabet',
+  cover: 'ABCD',
+  tabs: [],
+};
+
+export const WORKBENCHES = [STICKINGS_WORKBENCH, DROP_WORKBENCH, ALPHABET_WORKBENCH];
 
 /** Egy tananyag-hivatkozásból (kategória/tétel) a gyakorlat; a régi, külön kiadott kézrendek (kezrendek/single-r)
  *  a Kézrendek gyakorlatot nyitják, azzal a kézrenddel kiválasztva. */

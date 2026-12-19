@@ -30,7 +30,7 @@ import { VoiceSplitPage } from './pages/VoiceSplitPage';
 import { RHYTHM_SCALE_PATH } from './data/rhythmScale';
 import { RhythmScalePage } from './pages/RhythmScalePage';
 import { StickingPage } from './pages/StickingPage';
-import { DROP_WORKBENCH, STICKINGS_WORKBENCH } from './data/stickings';
+import { ALPHABET_WORKBENCH, DROP_WORKBENCH, STICKINGS_WORKBENCH } from './data/stickings';
 import { Students } from './pages/Students';
 import { TeacherHome } from './pages/TeacherHome';
 import { TeacherStudent } from './pages/TeacherStudent';
@@ -93,6 +93,7 @@ export function App() {
                 <Route path={STICKINGS_WORKBENCH.path} element={<Gate><StickingPage wb={STICKINGS_WORKBENCH} /></Gate>} />
                 <Route path={`${STICKINGS_WORKBENCH.path}/:id`} element={<Gate><StickingPage wb={STICKINGS_WORKBENCH} /></Gate>} />
                 <Route path={DROP_WORKBENCH.path} element={<Gate><StickingPage wb={DROP_WORKBENCH} /></Gate>} />
+                <Route path={ALPHABET_WORKBENCH.path} element={<Gate><StickingPage wb={ALPHABET_WORKBENCH} /></Gate>} />
                 <Route path="/diak/:id" element={<Gate teacher><TeacherStudent /></Gate>} />
                 <Route path="/diak/:id/uj-ora" element={<Gate teacher><LessonComposer /></Gate>} />
                 <Route path="/diak/:id/ora/:lessonId" element={<Gate teacher><LessonComposer /></Gate>} />

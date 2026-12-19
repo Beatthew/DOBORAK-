@@ -17,7 +17,8 @@ import { KICK_PERMS_REF } from '../data/kickPermutations';
 import { VOICE_SPLIT_REF } from '../data/voiceSplit';
 import { RHYTHM_SCALE_REF } from '../data/rhythmScale';
 import { STROKES_REF } from '../data/strokes';
-import { workbenchOf } from '../data/stickings';
+import { ALPHABET_WORKBENCH, workbenchOf } from '../data/stickings';
+import { RhythmAlphabet } from '../components/RhythmAlphabet';
 import { StickingExercise } from '../components/StickingExercise';
 import { useI18n } from '../i18n';
 import { supabase } from '../lib/supabase';
@@ -98,7 +99,7 @@ export function LibraryItem() {
           <p className="top-sub">{text(item.subtitle)}</p>
         </TopBar>
         <main className="page">
-          <StickingExercise key={bench.wb.id} wb={bench.wb} />
+          {bench.wb === ALPHABET_WORKBENCH ? <RhythmAlphabet /> : <StickingExercise key={bench.wb.id} wb={bench.wb} />}
         </main>
       </>
     );

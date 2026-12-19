@@ -106,6 +106,7 @@ const EN_TEXT: Record<string, string> = {
   'Alap kézrendek': 'Basic stickings',
   'Az öt alap kézrend és a hangsúlyok': 'The five basic stickings and accents',
   'Az öt alap kézrend': 'The five basic stickings',
+  'Négy hang minden variációja, A-tól P-ig': 'Every four-note variation, from A to P',
   'Bal kéz kezd': 'Left lead',
   'Dinamika és hangsúlyok': 'Dynamics and accents',
   Felosztás: 'Subdivision',

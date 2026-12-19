@@ -220,6 +220,14 @@ export function fitWidth(el: Element | null, nBars: number) {
   return Math.max(300 * nBars, Math.min(650 * nBars, (r.width / r.height) * VIEWBOX_H));
 }
 
+/** egyetlen negyed ritmusképlete, kottavonalak nélkül (Rhythmic Alphabet). joined: egymás mellé téve a hangok
+    a negyedek között is egyenletesen követik egymást, a negyed szünet pedig a negyed elején áll */
+export function beatSVG(beat: string, joined = false) {
+  const w = joined ? 200 : 300;
+  const g = /^[-\s]+$/.test(beat) ? quarterRest(joined ? 32 : 135, yPos(4)) : drawBar([beat], 0, w, '');
+  return `<svg viewBox="${joined ? '13 2 162 92' : '10 -8 250 108'}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${g}</svg>`;
+}
+
 /** a dobszólamok és a kottabeli hangszerbetűik */
 export const PART_INST: Record<string, string> = { cymbals: 'hocr', snare: 's', kick: 'k', toms: 'tuf' };
 
