@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { iosPlayback } from './iosAudio';
+import blockUrl from './samples/block.wav';
 import sticksUrl from './samples/sticks.wav';
 
-/* Egyszerű lejátszó tizenhatod-mintákhoz: a hangnál két dobverő koppan össze (felvétel: Real Drums Vol. 1), a szünetnél csend.
+/* Egyszerű lejátszó tizenhatod-mintákhoz: a hangnál két dobverő koppan össze (felvétel: Real Drums Vol. 1), a szünetnél csend;
+   alatta negyedenként egy halkabb, mélyebb fablokk a metronóm.
    Körbe ismétel; a minta és a tempó játék közben is változhat, a következő tizenhatodtól az új szól. */
 
 const AHEAD = 0.12;   // ennyivel előre ütemez (mp)
 
-let file: Promise<ArrayBuffer> | null = null;
-const loadFile = () => (file ??= fetch(sticksUrl).then((r) => r.arrayBuffer()));
+const CLICK_VOL = 0.45;   // a metronóm a ritmushoz képest
+
+let files: Promise<ArrayBuffer[]> | null = null;
+const loadFiles = () => (files ??= Promise.all([sticksUrl, blockUrl].map((u) => fetch(u).then((r) => r.arrayBuffer()))));
 
 /** steps: tizenhatodonként, hogy szól-e hang. A visszaadott step az épp hallott tizenhatod, -1, ha áll. */
 export function usePatternPlayer(steps: boolean[], bpm: number) {
@@ -18,7 +22,7 @@ export function usePatternPlayer(steps: boolean[], bpm: number) {
   live.current = { steps, bpm };
   const ctx = useRef<AudioContext | null>(null);
   const timer = useRef(0);
-  const sound = useRef<AudioBuffer | null>(null);
+  const sounds = useRef<AudioBuffer[] | null>(null);
 
   const stop = useCallback(() => {
     if (timer.current) iosPlayback(false);
@@ -33,11 +37,19 @@ export function usePatternPlayer(steps: boolean[], bpm: number) {
     iosPlayback(true);
     const c = (ctx.current ??= new AudioContext());
     void c.resume();
-    if (!sound.current) {
-      const raw = await loadFile();
-      sound.current = await c.decodeAudioData(raw.slice(0));
+    if (!sounds.current) {
+      const raw = await loadFiles();
+      sounds.current = await Promise.all(raw.map((r) => c.decodeAudioData(r.slice(0))));
       if (ctx.current !== c || timer.current) return;   // közben bezárták, vagy már elindult
     }
+    const [sticks, block] = sounds.current;
+    const hit = (buffer: AudioBuffer, at: number, vol: number) => {
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buffer;
+      g.gain.value = vol;
+      src.connect(g).connect(c.destination);
+      src.start(at);
+    };
     let i = 0, next = c.currentTime + 0.08;
     const shown: { at: number; i: number }[] = [];
     timer.current = window.setInterval(() => {
@@ -45,12 +57,8 @@ export function usePatternPlayer(steps: boolean[], bpm: number) {
       if (!s.length) return stop();
       while (next < c.currentTime + AHEAD) {
         if (i >= s.length) i = 0;
-        if (s[i]) {
-          const src = c.createBufferSource();
-          src.buffer = sound.current;
-          src.connect(c.destination);
-          src.start(next);
-        }
+        if (i % 4 === 0) hit(block, next, CLICK_VOL);
+        if (s[i]) hit(sticks, next, 0.9);
         shown.push({ at: next, i });
         next += 60 / b / 4;
         i++;
@@ -63,7 +71,7 @@ export function usePatternPlayer(steps: boolean[], bpm: number) {
   };
 
   useEffect(() => {
-    void loadFile();   // előre, hogy az indítás azonnali legyen
+    void loadFiles();   // előre, hogy az indítás azonnali legyen
     return () => {
       if (timer.current) iosPlayback(false);
       clearInterval(timer.current);

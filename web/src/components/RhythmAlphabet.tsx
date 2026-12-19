@@ -254,7 +254,7 @@ export function RhythmAlphabet() {
     <div className="ra">
       <div className="ra-modes" role="group" aria-label={pick('Mód', 'Mode')}>
         <button type="button" aria-pressed={mode === 'cards'} onClick={() => setMode('cards')}>
-          {pick('Kártya', 'Card')}
+          {pick('Betűk', 'Letters')}
         </button>
         <button type="button" aria-pressed={mode === 'sentence'} onClick={() => setMode('sentence')}>
           {pick('Mondat', 'Sentence')}
